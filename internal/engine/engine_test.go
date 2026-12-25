@@ -169,6 +169,9 @@ func TestOSExecutorWithoutLog(t *testing.T) {
 
 // Mutation tools start test runners. Cancelling must stop those too, even
 // when they ignore the polite signal, instead of waiting for them.
+//
+// The scripts loop over short sleeps: a process that is being started while
+// the signal is sent can miss it, and must not decide how long this takes.
 func TestCancelStopsTheWholeProcessTree(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("uses sh and process groups")
@@ -177,7 +180,7 @@ func TestCancelStopsTheWholeProcessTree(t *testing.T) {
 		script string
 		atMost time.Duration
 	}{
-		"polite":   {"sh -c 'echo started; sleep 30; touch survived' & wait", 2 * time.Second},
+		"polite":   {"sh -c 'echo started; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; done; touch survived' & wait", 2 * time.Second},
 		"stubborn": {"trap '' TERM; sh -c 'trap \"\" TERM; echo started; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 3; done; touch survived'", 6 * time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -211,9 +214,10 @@ func TestCancelLetsTheToolCleanUp(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	script := `(trap '' TERM; sleep 1.5; touch survived) >/dev/null 2>&1 &
-trap 'sleep 0.3; touch cleaned; exit' TERM
-echo started
+	// "started" comes from the process that is left running, once it ignores
+	// the signal, so that only the final kill can stop it.
+	script := `trap 'sleep 0.3; touch cleaned; exit' TERM
+(trap '' TERM; echo started; exec >/dev/null 2>&1; sleep 1.5; touch survived) &
 while :; do sleep 0.05; done`
 	_, err := engine.OSExecutor{}.Run(ctx, engine.Command{Dir: dir, Name: "sh", Args: []string{"-c", script}},
 		writerFunc(func(p []byte) (int, error) { cancel(); return len(p), nil }))
