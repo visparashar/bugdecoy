@@ -12,10 +12,10 @@ jobs:
   mutation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: stable # Gremlins needs a newer Go than catchcheck's minimum
       - run: go install github.com/go-gremlins/gremlins/cmd/gremlins@latest

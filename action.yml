@@ -32,7 +32,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@v5
+    - uses: actions/setup-go@v7
       with:
         # The newest Go, so that engines installed later (Gremlins needs a
         # recent release) keep working after this step.
