@@ -1,4 +1,4 @@
-# Mutation check: 2 of 3 mutants on the changed lines escaped the tests
+# Mutation check: 2 of 3 mutants on the changed lines escaped the tests, but some files were not checked
 
 - **Compared with:** `origin/main` (merge base `0123456789ab`)
 - **Changed:** 2 files, 9 lines
@@ -11,7 +11,7 @@ Each item below is a small, deliberate bug placed in code that this change touch
 
 1. For each item, write or strengthen a test that passes on the current code and would fail with the described change.
 2. Do not change production code to make an item go away, and do not delete, skip or weaken existing tests.
-3. If an item cannot change behaviour at all (an equivalent mutant), leave it and say why.
+3. If an item cannot change behaviour at all (an equivalent mutant), leave it. Add a line with its key and the reason to `.catchcheck-accepted`, and tell the user, who has to agree.
 4. Run `catchcheck verify`. It re-runs the same mutations; a test either fails on the mutant or it does not.
 
 ## Escaped mutants
@@ -35,7 +35,7 @@ Each item below is a small, deliberate bug placed in code that this change touch
 
 ## Engine problems
 
-These engines did not produce a result, so their files are not checked. This is not a score of 0%; it means the result is unknown.
+These engines could not check the files listed here. This is not a score of 0%; it means the result for them is unknown.
 
 ### stryker (JavaScript/TypeScript)
 

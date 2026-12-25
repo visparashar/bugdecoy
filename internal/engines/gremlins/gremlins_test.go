@@ -174,3 +174,24 @@ func TestParseDescriptionWithoutVisibleChange(t *testing.T) {
 		t.Errorf("description = %q", ms[0].Description)
 	}
 }
+
+func TestRunReportsFilesOutsideAnyModule(t *testing.T) {
+	report := enginetest.ReadFile(t, "testdata/report.json")
+	exec := &enginetest.Exec{Paths: map[string]string{"gremlins": "g"}}
+	exec.Handler = func(c engine.Command) (engine.Outcome, error) {
+		enginetest.WriteFile(t, enginetest.Arg(c.Args, "--output"), report)
+		return engine.Outcome{}, nil
+	}
+	req := request(t, exec)
+	req.Root = t.TempDir()
+	enginetest.WriteFile(t, filepath.Join(req.Root, "svc/go.mod"), []byte("module x\n"))
+	req.Files = []string{"scripts/gen.go", "svc/pricing.go"}
+	ms, err := gremlins.Engine{}.Run(context.Background(), req)
+	var f *engine.Failure
+	if !errors.As(err, &f) || strings.Join(f.Files, " ") != "scripts/gen.go" {
+		t.Errorf("err = %v", err)
+	}
+	if len(ms) != 4 {
+		t.Errorf("got %d mutants, want the 4 of the module that was checked", len(ms))
+	}
+}

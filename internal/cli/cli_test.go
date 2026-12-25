@@ -149,7 +149,8 @@ func TestVerify(t *testing.T) {
 		t.Errorf("verify with weak tests: %d\n%s", code, h.stdout.String())
 	}
 	h.withGremlins("KILLED")
-	if code := h.run("verify", "--quiet"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), "Re-check passed: 4 of 4") {
+	if code := h.run("verify", "--quiet"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), "Re-check passed: 4 of 4") ||
+		strings.Contains(h.stdout.String(), "meant to change") {
 		t.Errorf("verify with strong tests: %d\n%s", code, h.stdout.String())
 	}
 	if code := h.run("verify", "--quiet", "--format", "json"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), `"nowKilled"`) {
@@ -305,6 +306,64 @@ func TestEngineArg(t *testing.T) {
 	for _, bad := range []string{"--workers=1", "go=", "cobol=-x"} {
 		if code := h.run("run", "--base", "main", "--engine-arg", bad); code != cli.ExitError {
 			t.Errorf("--engine-arg %q: exit %d", bad, code)
+		}
+	}
+}
+
+func TestVerifyDoesNotPassWithoutProof(t *testing.T) {
+	h := newHarness(t)
+	h.withGremlins("LIVED")
+	h.run("run", "--base", "main", "--quiet")
+	if code := h.run("verify", "--quiet", "--engines", "python"); code != cli.ExitEngineFailed {
+		t.Errorf("verify with another engine: exit %d\n%s", code, h.stdout.String())
+	}
+	for _, want := range []string{"Re-check failed", "not re-checked: 4", "Engine gremlins failed: it was left out", "pricing.go:6  conditionals boundary: `>=` became `>` (not re-checked)"} {
+		if !strings.Contains(h.stdout.String(), want) {
+			t.Errorf("output lacks %q:\n%s", want, h.stdout.String())
+		}
+	}
+	enginetest.WriteFile(t, filepath.Join(h.root, "pricing.go"), []byte("package pricing\n"))
+	if code := h.run("verify", "--quiet"); code != cli.ExitEscaped {
+		t.Errorf("verify after deleting the code: exit %d\n%s", code, h.stdout.String())
+	}
+	for _, want := range []string{"4 mutants disappeared without being caught", "no longer present: 4\n", "(no longer present)", "check the new code with: catchcheck run"} {
+		if !strings.Contains(h.stdout.String(), want) {
+			t.Errorf("output lacks %q:\n%s", want, h.stdout.String())
+		}
+	}
+}
+
+func TestAcceptedMutants(t *testing.T) {
+	h := newHarness(t)
+	h.withGremlins("LIVED")
+	h.run("run", "--base", "main", "--quiet", "--format", "json")
+	var r mutant.Report
+	if err := json.Unmarshal(h.stdout.Bytes(), &r); err != nil {
+		t.Fatal(err)
+	}
+	accepted := filepath.Join(h.root, ".catchcheck-accepted")
+	var lines strings.Builder
+	for _, m := range r.Mutants {
+		lines.WriteString(m.Key + "  never happens\n")
+	}
+	enginetest.WriteFile(t, accepted, []byte(lines.String()))
+	if code := h.run("run", "--base", "main", "--quiet", "--fail-on-escaped"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), "4 mutants on the changed lines accepted without a test") {
+		t.Errorf("run: exit %d\n%s", code, h.stdout.String())
+	}
+	if code := h.run("verify", "--quiet"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), "0 of 4 escaped mutants are now caught, 4 accepted without a test") ||
+		!strings.Contains(h.stdout.String(), "no longer present: 0, accepted: 4\n") {
+		t.Errorf("verify: exit %d\n%s", code, h.stdout.String())
+	}
+	report, _ := filepath.Abs("../engines/gremlins/testdata/report.json")
+	if code := h.run("import", "--engines", "go", "--report", report, "--base", "main"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), "4 mutants on the changed lines accepted") {
+		t.Errorf("import: exit %d\n%s", code, h.stdout.String())
+	}
+	enginetest.WriteFile(t, accepted, []byte("not a key\n"))
+	for _, args := range [][]string{
+		{"run", "--base", "main", "--quiet"}, {"verify", "--quiet"}, {"import", "--engines", "go", "--report", report, "--base", "main"},
+	} {
+		if code := h.run(args...); code != cli.ExitError || !strings.Contains(h.stderr.String(), ".catchcheck-accepted:1:") {
+			t.Errorf("%s with a malformed file: exit %d %q", args[0], code, h.stderr.String())
 		}
 	}
 }

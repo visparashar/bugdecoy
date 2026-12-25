@@ -1,0 +1,31 @@
+# Mutation check: 1 of 2 mutants on the changed lines escaped the tests, 1 more accepted without a test
+
+- **Compared with:** `origin/main` (merge base `0123456789ab`)
+- **Changed:** 2 files, 9 lines
+- **Score on changed lines:** 50% (1 of 2 detected)
+- **Engines:** pit (Java/Kotlin)
+
+## Instructions for the coding agent
+
+Each item below is a small, deliberate bug placed in code that this change touched. The tests still passed with the bug in place, so they do not check that behaviour.
+
+1. For each item, write or strengthen a test that passes on the current code and would fail with the described change.
+2. Do not change production code to make an item go away, and do not delete, skip or weaken existing tests.
+3. If an item cannot change behaviour at all (an equivalent mutant), leave it. Add a line with its key and the reason to `.catchcheck-accepted`, and tell the user, who has to agree.
+4. Run `catchcheck verify`. It re-runs the same mutations; a test either fails on the mutant or it does not.
+
+## Escaped mutants
+
+### 1. `src/main/java/Calc.java:8` (not covered by any test)
+
+- **Code:** `t = t * 0.9;`
+- **Change:** Replaced double multiplication with division
+- **Why the tests missed it:** No test executes this line, so nothing can notice a change to it.
+- **Test to add:** No test runs this line yet. Write a test that calls this code so that it does, then: assert the exact computed value, using inputs where `+`, `-`, `*` and `/` give different answers (avoid 0, 1 and 2).
+- **Key:** `a2`
+
+## Accepted without a test
+
+The tests miss these too. `.catchcheck-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
+
+- `src/main/java/Calc.java:7` changed conditional boundary: q is never 10 here (key `a1`)

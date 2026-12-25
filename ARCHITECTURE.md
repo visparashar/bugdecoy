@@ -94,6 +94,24 @@ orchestration.
 `verify` repeats steps 2 to 5 with the baseline's merge base and then calls
 `mutant.Compare(baseline, current)`.
 
+### What passes a re-check
+
+Only proof passes. `Compare` sorts every mutant that escaped in the baseline
+into one of these, and `Passed` needs the last three, and the list of newly
+escaping mutants, to be empty:
+
+| Group | Meaning |
+| --- | --- |
+| `NowKilled` | a test catches it now |
+| `Accepted` | listed in `.catchcheck-accepted` with a reason |
+| `StillEscaped` | it still escapes, or the engine could not judge it |
+| `Gone` | it no longer exists, which is what reverting or hiding the code looks like too |
+| `NotChecked` | its engine failed or was left out with `--engines` |
+
+`.catchcheck-accepted` is read by `loop.Accept` and lives outside the state
+directory because it is meant to be committed and reviewed. It refers to
+mutants by `Key`, so an entry stops applying when the code it was about changes.
+
 ### How each engine is scoped
 
 | Language | Engine | Scoping | What the core adds |
@@ -102,7 +120,7 @@ orchestration.
 | Go | Gremlins | native: `--diff <merge-base>` | – |
 | Python | mutmut 3 | function level: `pkg.mod.x_f__mutmut_*` (or `xǁClassǁf`) for each function holding a changed line, the whole module (`pkg.mod.x*`) when a change is outside any function | line filter using mutmut's recorded source spans |
 | JavaScript, TypeScript | StrykerJS | native: `--mutate file:start-end` per changed range | picks the installed test-runner plugin when the project has no Stryker config |
-| Rust | cargo-mutants | native: `--in-diff <patch>` | – |
+| Rust | cargo-mutants | native: `--in-diff <patch>`, once per Cargo workspace (asked from `cargo locate-project`), with paths relative to that workspace | – |
 
 ## The schema
 
@@ -131,6 +149,11 @@ build error), its adapter returns an `engine.Failure`. The loop records it in
 CLI exits with code 3. A setup problem is never presented as "your tests
 caught nothing".
 
+The opposite mistake is worse: a file nobody looked at that passes for clean.
+When an engine checked some files but not others, its adapter returns the
+mutants it has together with a `Failure` that names the rest in `Files`. The
+headline then says that some files were not checked, and the exit code is 3.
+
 ## Adding a language
 
 1. **Pick the engine.** Prefer a maintained tool with a machine-readable
@@ -146,7 +169,9 @@ caught nothing".
      values) to the command that runs the mutations, run it with
      `req.Exec.Run`, and parse the report.
      Return an `*engine.Failure` with a one-sentence reason, a concrete hint
-     and `engine.Tail(output, 30)` whenever the result cannot be trusted.
+     and `engine.Tail(output, 30)` whenever the result cannot be trusted. Find
+     out what the tool does with a file it skips, and return those files in
+     `Failure.Files` next to the mutants of the others.
    - Optionally `Import(root, path)` (`engine.Importer`), so users can feed in
      a report from their own tool run.
 3. **Map the tool's output** in an exported `Parse` function: paths relative
@@ -185,6 +210,9 @@ caught nothing".
   for every engine, including those that can only scope by class or module.
 - **Diff against the working tree.** The same command works in CI and while an
   agent is still editing, without committing first.
+- **Cancelling stops everything.** Mutation tools start test runners, so on
+  Unix `OSExecutor` puts each tool in a process group of its own and stops the
+  whole group.
 - **The build is never modified.** Configuration that the user's build lacks
   (the JUnit 5 plugin, the Gradle plugin) is added for the run only, on the
   command line or in a temporary init script.

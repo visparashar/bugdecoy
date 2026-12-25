@@ -82,7 +82,34 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 		}
 		return out.Output
 	}
-	return Load(req.Root, req.Files, show)
+	ms, err := Load(req.Root, req.Files, show)
+	if err != nil {
+		return nil, err
+	}
+	if skipped := unseen(req.Root, req.Files); len(skipped) > 0 {
+		return ms, &engine.Failure{Engine: e.Name(), Reason: "mutmut did not look at " + strings.Join(skipped, ", "), Files: skipped,
+			Hint: "add the code to source_paths under [tool.mutmut]; to skip a file there on purpose, list it in do_not_mutate"}
+	}
+	return ms, nil
+}
+
+// unseen returns the files mutmut never looked at because they are outside
+// its source_paths. It copies every other file into mutants/, including the
+// ones do_not_mutate excludes, and adds a .meta file to those it mutates.
+func unseen(root string, files []string) []string {
+	var out []string
+	for _, f := range files {
+		copied := filepath.Join(root, "mutants", filepath.FromSlash(f))
+		if !exists(copied) && !exists(copied+".meta") {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // Import implements engine.Importer. reportPath is the project's mutants/
@@ -130,7 +157,7 @@ func loadFrom(root, mutantsDir string, files []string, show func(string) string)
 	for _, f := range files {
 		data, err := os.ReadFile(filepath.Join(mutantsDir, filepath.FromSlash(f)+".meta"))
 		if os.IsNotExist(err) {
-			continue // mutmut found nothing to mutate in this file
+			continue // excluded by do_not_mutate, or unseen
 		}
 		if err != nil {
 			return nil, err

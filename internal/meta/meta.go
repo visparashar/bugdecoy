@@ -10,5 +10,9 @@ const Name = "catchcheck"
 // the baseline for the re-check loop are written.
 const StateDir = "." + Name
 
+// AcceptedFile lists, relative to the project root, the mutants a person has
+// accepted that no test can catch. Unlike StateDir it is meant to be committed.
+const AcceptedFile = "." + Name + "-accepted"
+
 // Version is overwritten at build time with -ldflags "-X ...meta.Version=v1.2.3".
 var Version = "dev"

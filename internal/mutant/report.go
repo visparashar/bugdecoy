@@ -29,7 +29,7 @@ type Report struct {
 type EngineRun struct {
 	Engine   string        `json:"engine"`
 	Language string        `json:"language"`
-	Files    []string      `json:"files"`
+	Files    []string      `json:"files"`  // of a failed run: the files left unchecked
 	Status   string        `json:"status"` // "ok" or "failed"
 	Reason   string        `json:"reason,omitempty"`
 	Hint     string        `json:"hint,omitempty"`
@@ -54,11 +54,20 @@ func (r *Report) Failed() bool {
 	return false
 }
 
-// Escaped returns the mutants that got past the tests.
+// Escaped returns the mutants that got past the tests and need a test.
 func (r *Report) Escaped() []Mutant {
+	return filter(r.Mutants, Mutant.Escaped)
+}
+
+// Accepted returns the escaped mutants the project accepts without a test.
+func (r *Report) Accepted() []Mutant {
+	return filter(r.Mutants, func(m Mutant) bool { return m.Accepted != "" })
+}
+
+func filter(ms []Mutant, keep func(Mutant) bool) []Mutant {
 	var out []Mutant
-	for _, m := range r.Mutants {
-		if m.Status.Escaped() {
+	for _, m := range ms {
+		if keep(m) {
 			out = append(out, m)
 		}
 	}
@@ -76,22 +85,35 @@ type Verification struct {
 	// NewEscaped did not escape in the baseline (or did not exist) and does now.
 	NewEscaped []Mutant `json:"newEscaped"`
 	// Gone escaped in the baseline and no longer exists, usually because the
-	// line it was on changed. It is neither a pass nor a fail.
+	// line it was on changed. No test was shown to catch it.
 	Gone []Mutant `json:"gone"`
+	// Accepted escaped in the baseline and is accepted without a test.
+	Accepted []Mutant `json:"accepted"`
+	// NotChecked escaped in the baseline, and its engine gave no result now.
+	NotChecked []Mutant `json:"notChecked"`
 }
 
-// Passed reports whether every escaped mutant is now caught, nothing new
-// escaped and every engine ran.
+// Passed reports whether every escaped mutant is now caught or accepted,
+// nothing new escaped and every engine ran. A mutant that merely disappeared
+// does not pass: that is also what reverting or hiding the code looks like.
 func (v *Verification) Passed() bool {
-	return len(v.StillEscaped) == 0 && len(v.NewEscaped) == 0 && !v.Current.Failed()
+	return len(v.StillEscaped) == 0 && len(v.NewEscaped) == 0 && len(v.Gone) == 0 &&
+		len(v.NotChecked) == 0 && !v.Current.Failed()
 }
 
-// Compare matches current against baseline by mutant key.
+// Compare matches current against baseline by mutant key. Both must have
+// their accepted mutants marked.
 func Compare(baseline, current *Report) *Verification {
 	v := &Verification{Baseline: baseline, Current: current}
 	now := map[string]Mutant{}
 	for _, m := range current.Mutants {
 		now[m.Key] = m
+	}
+	failed := map[string]bool{}
+	for _, e := range current.Engines {
+		if e.Status == EngineFailed {
+			failed[e.Engine] = true
+		}
 	}
 	before := map[string]Mutant{}
 	for _, m := range baseline.Mutants {
@@ -101,18 +123,20 @@ func Compare(baseline, current *Report) *Verification {
 		}
 		c, ok := now[m.Key]
 		switch {
-		case !ok:
-			v.Gone = append(v.Gone, m)
-		case c.Status.Escaped():
-			v.StillEscaped = append(v.StillEscaped, c)
-		case c.Status.Detected():
+		case ok && c.Status.Detected():
 			v.NowKilled = append(v.NowKilled, c)
-		default: // not viable, error or skipped now: not proven either way
+		case m.Accepted != "":
+			v.Accepted = append(v.Accepted, m)
+		case ok: // escaped, or not viable, error or skipped: not proven either way
 			v.StillEscaped = append(v.StillEscaped, c)
+		case failed[m.Engine]:
+			v.NotChecked = append(v.NotChecked, m)
+		default:
+			v.Gone = append(v.Gone, m)
 		}
 	}
 	for _, c := range current.Mutants {
-		if b, ok := before[c.Key]; c.Status.Escaped() && (!ok || !b.Status.Escaped()) {
+		if b, ok := before[c.Key]; c.Escaped() && (!ok || !b.Status.Escaped()) {
 			v.NewEscaped = append(v.NewEscaped, c)
 		}
 	}

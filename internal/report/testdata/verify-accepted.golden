@@ -1,0 +1,18 @@
+# Re-check passed: 1 of 2 escaped mutants are now caught, 1 accepted without a test
+
+- **Now caught:** 1
+- **Still escaping:** 0
+- **Newly escaping:** 0
+- **No longer present (code changed):** 0
+- **Accepted without a test:** 1
+- **Score on changed lines now:** 100% (2 of 2 detected)
+
+## Now caught
+
+- `src/main/java/Calc.java:8` Replaced double multiplication with division
+
+## Accepted without a test
+
+The tests miss these too. `.catchcheck-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
+
+- `src/main/java/Calc.java:7` changed conditional boundary: q is never 10 here (key `a1`)

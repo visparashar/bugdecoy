@@ -20,6 +20,19 @@ First version.
   only the changed functions.
 - `--engine-arg` to pass options to one engine's tool; `verify` reuses them.
 - MCP server over stdio with `mutation_check` and `mutation_verify` tools.
+- `verify` passes only on proof: mutants that disappeared because the code was
+  edited or removed, and mutants of an engine left out with `--engines`, fail
+  the re-check.
+- `.catchcheck-accepted` lists mutants no test can catch, each with a reason, for
+  review in the pull request.
+- Changed files an engine skipped are reported as not checked, with exit code
+  3: files outside mutmut's `source_paths`, and files outside any Go module, npm
+  package or Cargo package.
+- Rust runs cover every separate crate in a repository, every member of a
+  workspace whose root is itself a package, and `-C` pointing at one member.
+- Changes are found whatever `diff.mnemonicPrefix` and `diff.noprefix` are set to
+  and whatever the files are called, including names with accents.
+- Cancelling a run on Linux and macOS stops the processes the engine started.
 - GitHub Action, release configuration and a checksum-verified installer.
 - Release workflow that can be started from the Actions tab, CodeQL scanning,
   Dependabot, issue and pull request templates, security policy and code of

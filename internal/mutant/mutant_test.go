@@ -90,6 +90,23 @@ func TestSummaryScore(t *testing.T) {
 	}
 }
 
+func TestAcceptedMutantsDoNotCount(t *testing.T) {
+	r := &Report{Mutants: []Mutant{{Status: Killed}, {Status: Survived}, {Status: Survived, Accepted: "why"}, {Status: NoCoverage, Accepted: "why"}}}
+	s := Summarize(r.Mutants)
+	if want := (Summary{Total: 4, Killed: 1, Survived: 1, Accepted: 2}); s != want {
+		t.Errorf("Summarize = %+v, want %+v", s, want)
+	}
+	if score, _ := s.Score(); score != 50 {
+		t.Errorf("Score = %v, want 50", score)
+	}
+	if got := r.Escaped(); len(got) != 1 || got[0].Accepted != "" {
+		t.Errorf("Escaped = %+v", got)
+	}
+	if got := r.Accepted(); len(got) != 2 || got[0].Accepted != "why" || got[1].Accepted != "why" {
+		t.Errorf("Accepted = %+v", got)
+	}
+}
+
 func TestScoreUnavailableWhenNothingTested(t *testing.T) {
 	s := Summarize([]Mutant{{Status: NotViable}, {Status: Error}})
 	if _, ok := s.Score(); ok {
@@ -217,6 +234,45 @@ func TestSortIsTotal(t *testing.T) {
 	for i := range want {
 		if ms[i].File != want[i].File || ms[i].Line != want[i].Line || ms[i].Column != want[i].Column || ms[i].Description != want[i].Description {
 			t.Fatalf("Sort order = %+v", ms)
+		}
+	}
+}
+
+// Every way a mutant can go missing without a test catching it.
+func TestCompareOnlyPassesOnProof(t *testing.T) {
+	ran := func(status string, ms ...Mutant) *Report {
+		return &Report{Engines: []EngineRun{{Engine: "e", Status: status}}, Mutants: ms}
+	}
+	escaped := Mutant{Key: "k", Engine: "e", Status: Survived}
+	accepted := escaped
+	accepted.Accepted = "why"
+	killed := escaped
+	killed.Status = Killed
+	broken := escaped
+	broken.Status = Error
+	count := func(v *Verification) [5]int {
+		return [5]int{len(v.NowKilled), len(v.StillEscaped), len(v.Gone), len(v.Accepted), len(v.NotChecked)}
+	}
+	for name, tt := range map[string]struct {
+		before Mutant
+		now    *Report
+		want   [5]int // now killed, still escaped, gone, accepted, not checked
+		passed bool
+	}{
+		"killed":                    {escaped, ran(EngineOK, killed), [5]int{1, 0, 0, 0, 0}, true},
+		"gone":                      {escaped, ran(EngineOK), [5]int{0, 0, 1, 0, 0}, false},
+		"gone, no engine needed":    {escaped, &Report{}, [5]int{0, 0, 1, 0, 0}, false},
+		"engine failed":             {escaped, ran(EngineFailed), [5]int{0, 0, 0, 0, 1}, false},
+		"checked by a partial run":  {escaped, ran(EngineFailed, killed), [5]int{1, 0, 0, 0, 0}, false},
+		"accepted":                  {accepted, ran(EngineOK, accepted), [5]int{0, 0, 0, 1, 0}, true},
+		"accepted, now killed":      {accepted, ran(EngineOK, killed), [5]int{1, 0, 0, 0, 0}, true},
+		"accepted, then gone":       {accepted, ran(EngineOK), [5]int{0, 0, 0, 1, 0}, true},
+		"accepted, not proven now":  {accepted, ran(EngineOK, broken), [5]int{0, 0, 0, 1, 0}, true},
+		"not proven either way now": {escaped, ran(EngineOK, broken), [5]int{0, 1, 0, 0, 0}, false},
+	} {
+		v := Compare(ran(EngineOK, tt.before), tt.now)
+		if count(v) != tt.want || v.Passed() != tt.passed || len(v.NewEscaped) != 0 {
+			t.Errorf("%s: %v passed %v, want %v passed %v", name, count(v), v.Passed(), tt.want, tt.passed)
 		}
 	}
 }

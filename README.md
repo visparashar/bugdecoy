@@ -138,14 +138,41 @@ compares with.
 | 0 | Done. With `run`, escaped mutants do not fail unless `--fail-on-escaped` is set. |
 | 1 | Usage error or the tool itself failed. |
 | 2 | Mutants escaped (`run --fail-on-escaped`), or `verify` did not pass. |
-| 3 | An engine could not run, so the result is incomplete. |
+| 3 | An engine could not run, or could not check every changed file, so the result is incomplete. |
+
+### What `verify` counts as a pass
+
+Every mutant that escaped must now be caught by a test, and no new one may
+escape. A mutant that has merely disappeared, because its code was edited,
+reverted or deleted, fails the re-check: nothing shows that a test would have
+caught it. If the code was meant to change, `catchcheck run` checks the new
+code and starts from there. Mutants of an engine left out with `--engines`
+count as not re-checked.
+
+### Mutants no test can catch
+
+Some mutants do not change what the code does, so no test can catch them
+(*equivalent mutants*). List them in `.catchcheck-accepted` at the project
+root and commit it. Each line is the mutant's key from the report and the
+reason:
+
+```text
+# Reviewed like code: each line is an exception to the check.
+3f2a9c41d07e  the third clause already rules out Object.prototype
+```
+
+Accepted mutants no longer fail `run --fail-on-escaped` or `verify` and are left
+out of the score, but every report still lists them with their reasons. An agent
+may propose a line; review it in the pull request like any other change.
 
 ### A score you can trust
 
 If an engine cannot run (it is not installed, the tests fail without any
 mutation, the build breaks), you get **"No result"** with the cause, the fix
 and the end of the log, and exit code 3. You never get a 0% that really means
-"nothing ran".
+"nothing ran". The same goes for a changed file the engine skipped, such as
+Python code outside mutmut's `source_paths`: the report names it instead of
+letting it pass for clean.
 
 ## With a coding agent
 
@@ -155,7 +182,9 @@ Add this to your `CLAUDE.md`, `AGENTS.md` or equivalent:
 After changing code and its tests, run `catchcheck run`. For every item in
 `.catchcheck/report.md`, add or strengthen a test that fails on the described
 change. Do not change production code to make an item disappear and do not
-weaken existing tests. Then run `catchcheck verify` and repeat until it passes.
+weaken existing tests. If no test can catch a change, add its key and the
+reason to `.catchcheck-accepted` and tell me. Then run `catchcheck verify` and
+repeat until it passes.
 ```
 
 Or give the agent the tools directly over the Model Context Protocol. For
@@ -232,9 +261,10 @@ mutation-tested by it](VALIDATION.md#the-tool-on-itself).
 - Gremlins has a small set of mutation operators; some Go changes produce no
   mutants at all, which the report says plainly.
 - An *equivalent mutant* changes the code without changing its behaviour, so
-  no test can kill it. Engines avoid most of them; the report tells agents to
-  leave such items and say why.
-- Windows is untested.
+  no test can kill it. Engines avoid most of them; accept the rest
+  [with a reason](#mutants-no-test-can-catch).
+- Windows is untested. Cancelling a run there stops the engine but not the
+  processes the engine started.
 
 ## Development
 

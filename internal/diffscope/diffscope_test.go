@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -179,6 +180,48 @@ func TestComputeAgainstRealRepository(t *testing.T) {
 	}
 }
 
+// Paths must come out right whatever the user's git config says and whatever
+// the files are called: a misread path is a change that nobody checks.
+func TestPathsSurviveGitConfigAndOddNames(t *testing.T) {
+	names := []string{"b/prix_été.go", "with space.go", "tab\there.go"}
+	if runtime.GOOS == "windows" {
+		names = names[:2]
+	}
+	for _, setting := range []string{"", "diff.mnemonicPrefix", "diff.noprefix"} {
+		base, head := map[string]string{}, map[string]string{}
+		for _, n := range names {
+			base[n] = "a\n"
+			head[n] = "a\nb\n"
+			head["new "+n] = "x\n"
+		}
+		root := enginetest.Repo(t, base, head)
+		if setting != "" {
+			enginetest.Git(t, root, "config", setting, "true")
+		}
+		s, err := diffscope.Compute(context.Background(), diffscope.ExecGit{}, root, "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(s.Files) != 2*len(names) {
+			t.Errorf("%q: files = %q", setting, keys(s.Files))
+		}
+		for _, n := range names {
+			if !s.Contains(n, 2) || s.Contains(n, 1) || !s.Contains("new "+n, 1) {
+				t.Errorf("%q: the change to %q was lost: %q", setting, n, keys(s.Files))
+			}
+		}
+		patch, err := s.Patch(context.Background(), diffscope.ExecGit{}, []string{"b/prix_été.go", "new b/prix_été.go"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"--- a/b/prix_été.go\n", "+++ b/b/prix_été.go\n", "+++ b/new b/prix_été.go"} {
+			if !strings.Contains(patch, want) {
+				t.Errorf("%q: patch lacks %q:\n%s", setting, want, patch)
+			}
+		}
+	}
+}
+
 func TestComputeRejectsUnknownBase(t *testing.T) {
 	root := enginetest.Repo(t, map[string]string{"a": "a"}, nil)
 	_, err := diffscope.Compute(context.Background(), diffscope.ExecGit{}, root, "no-such-branch")
@@ -215,7 +258,7 @@ func TestComputeFallsBackWhenNoMergeBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := fakeGit{
-		responses: map[string]string{"diff": "+++ b/x.go\n@@ -0,0 +1 @@\n+x\n", "ls-files": "u.go\nmissing.go\n"},
+		responses: map[string]string{"diff": "+++ b/x.go\n@@ -0,0 +1 @@\n+x\n", "ls-files": "u.go\x00missing.go\x00"},
 		fail:      map[string]bool{"merge-base": true},
 	}
 	s, err := diffscope.Compute(context.Background(), g, dir, "v1.0")

@@ -155,6 +155,7 @@ func TestRunSelectsChangedModules(t *testing.T) {
 		if c.Args[0] == "run" {
 			src, _ := os.ReadFile("testdata/mutants/src/pricing/core.py.meta")
 			enginetest.WriteFile(t, filepath.Join(req.Root, "mutants/src/pricing/core.py.meta"), src)
+			enginetest.WriteFile(t, filepath.Join(req.Root, "mutants/src/pricing/__init__.py.meta"), []byte("{}"))
 			return engine.Outcome{}, nil
 		}
 		return engine.Outcome{ExitCode: 1}, nil // `show` fails: lines come from the source
@@ -251,6 +252,7 @@ func TestRunUsesShowOutput(t *testing.T) {
 		if c.Args[0] == "run" {
 			src, _ := os.ReadFile("testdata/mutants/src/pricing/core.py.meta")
 			enginetest.WriteFile(t, filepath.Join(req.Root, "mutants/src/pricing/core.py.meta"), src)
+			enginetest.WriteFile(t, filepath.Join(req.Root, "mutants/src/pricing/__init__.py.meta"), []byte("{}"))
 			return engine.Outcome{}, nil
 		}
 		if c.Args[1] == "pricing.core.x_total__mutmut_3" {
@@ -282,6 +284,8 @@ func TestRunSelectsChangedFunctions(t *testing.T) {
 	lines.Add(8, 10)
 	req.Scope = &diffscope.Scope{Files: map[string]diffscope.LineSet{"src/pricing/core.py": lines}}
 	req.Files = []string{"src/pricing/core.py"}
+	enginetest.WriteFile(t, filepath.Join(req.Root, "mutants/src/pricing/core.py.meta"), []byte("{}"))
+	enginetest.WriteFile(t, filepath.Join(req.Root, "mutants/src/pricing/missing.py.meta"), []byte("{}"))
 	if _, err := (mutmut.Engine{}).Run(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}
@@ -297,5 +301,24 @@ func TestRunSelectsChangedFunctions(t *testing.T) {
 	}
 	if got := strings.Join(exec.Calls[0].Args, " "); got != "run pricing.missing.x*" {
 		t.Errorf("run command: %s", got)
+	}
+}
+
+// mutmut skips files outside its source_paths without a word. They must not
+// pass for clean, while a file excluded with do_not_mutate, which mutmut
+// copies, is the user's own choice.
+func TestRunReportsFilesMutmutDidNotSee(t *testing.T) {
+	exec := &enginetest.Exec{Paths: map[string]string{"mutmut": "m"}}
+	req := setup(t, exec)
+	req.Files = []string{"src/pricing/core.py", "src/pricing/excluded.py", "tools/gen.py"}
+	enginetest.WriteFile(t, filepath.Join(req.Root, "mutants/src/pricing/core.py.meta"), enginetest.ReadFile(t, "testdata/mutants/src/pricing/core.py.meta"))
+	enginetest.WriteFile(t, filepath.Join(req.Root, "mutants/src/pricing/excluded.py"), []byte("x = 1\n"))
+	ms, err := mutmut.Engine{}.Run(context.Background(), req)
+	var f *engine.Failure
+	if !errors.As(err, &f) || strings.Join(f.Files, " ") != "tools/gen.py" || !strings.Contains(f.Hint, "source_paths") {
+		t.Errorf("err = %+v", err)
+	}
+	if len(ms) != 11 {
+		t.Errorf("got %d mutants, want the 11 of the file that was checked", len(ms))
 	}
 }

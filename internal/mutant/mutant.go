@@ -49,7 +49,13 @@ type Mutant struct {
 	CoveredBy   []string `json:"coveredBy,omitempty"`
 	KilledBy    []string `json:"killedBy,omitempty"`
 	Hint        string   `json:"hint,omitempty"`
+	// Accepted is the project's reason why no test can catch this escaped
+	// mutant. It is empty for every other mutant.
+	Accepted string `json:"accepted,omitempty"`
 }
+
+// Escaped reports whether the mutant got past the tests and needs a test.
+func (m Mutant) Escaped() bool { return m.Status.Escaped() && m.Accepted == "" }
 
 // identity is the part of a mutant that stays the same while tests change.
 func (m Mutant) identity() string {
@@ -118,12 +124,18 @@ type Summary struct {
 	NotViable  int `json:"notViable"`
 	Error      int `json:"error"`
 	Skipped    int `json:"skipped"`
+	Accepted   int `json:"accepted"` // escaped, but no test can catch them
 }
 
-// Summarize counts the statuses of ms.
+// Summarize counts the statuses of ms. Accepted mutants are counted apart,
+// so they neither lower the score nor raise it.
 func Summarize(ms []Mutant) Summary {
 	s := Summary{Total: len(ms)}
 	for _, m := range ms {
+		if m.Accepted != "" {
+			s.Accepted++
+			continue
+		}
 		switch m.Status {
 		case Killed:
 			s.Killed++

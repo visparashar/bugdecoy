@@ -1,0 +1,20 @@
+# Re-check failed: 1 mutant disappeared without being caught
+
+- **Now caught:** 0
+- **Still escaping:** 0
+- **Newly escaping:** 0
+- **No longer present (code changed):** 1
+- **Accepted without a test:** 1
+- **Score on changed lines now:** 100% (1 of 1 detected)
+
+## No longer present
+
+The code these mutants were in has changed, so nothing shows that the tests would catch them. If the code was meant to change, run `catchcheck run` again to check the new code. If not, restore it and add the tests.
+
+- `src/main/java/Calc.java:8` Replaced double multiplication with division
+
+## Accepted without a test
+
+The tests miss these too. `.catchcheck-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
+
+- `src/main/java/Calc.java:7` changed conditional boundary: q is never 10 here (key `a1`)

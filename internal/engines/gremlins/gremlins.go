@@ -44,9 +44,6 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 			Hint: "install it with: go install github.com/go-gremlins/gremlins/cmd/gremlins@latest"}
 	}
 	modules, orphans := engine.GroupByModule(req.Root, req.Files, "go.mod")
-	if len(modules) == 0 {
-		return nil, &engine.Failure{Engine: e.Name(), Reason: fmt.Sprintf("no go.mod found above %s", strings.Join(orphans, ", "))}
-	}
 	var all []mutant.Mutant
 	for i, mod := range engine.SortedKeys(modules) {
 		out := filepath.Join(req.WorkDir, fmt.Sprintf("gremlins-%d.json", i))
@@ -74,6 +71,9 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 			return nil, &engine.Failure{Engine: e.Name(), Reason: err.Error(), Log: engine.Tail(res.Output, 30)}
 		}
 		all = append(all, ms...)
+	}
+	if len(orphans) > 0 {
+		return all, &engine.Failure{Engine: e.Name(), Reason: "no go.mod found above " + strings.Join(orphans, ", "), Files: orphans}
 	}
 	return all, nil
 }

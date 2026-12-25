@@ -115,10 +115,14 @@ func Verify(ctx context.Context, opts Options) (*mutant.Verification, error) {
 	if opts.EngineArgs == nil {
 		opts.EngineArgs = baseline.EngineArgs
 	}
+	if err := Accept(opts.Root, baseline.Mutants); err != nil {
+		return nil, err
+	}
 	current, err := check(ctx, &opts)
 	if err != nil {
 		return nil, err
 	}
+	current.Engines = append(current.Engines, leftOut(baseline, opts.Engines)...)
 	v := mutant.Compare(baseline, current)
 	if err := writeJSON(filepath.Join(opts.StateDir, VerifyJSON), v); err != nil {
 		return nil, err
@@ -127,6 +131,30 @@ func Verify(ctx context.Context, opts Options) (*mutant.Verification, error) {
 		return nil, err
 	}
 	return v, nil
+}
+
+// leftOut returns a failed run for each engine the baseline has open business
+// with (escaped mutants, or no result yet) that is not among engines.
+// Re-checking with fewer engines must not pass for the ones it did not ask.
+func leftOut(baseline *mutant.Report, engines []engine.Engine) []mutant.EngineRun {
+	asked := map[string]bool{}
+	for _, e := range engines {
+		asked[e.Name()] = true
+	}
+	open := map[string]bool{}
+	for _, m := range baseline.Escaped() {
+		open[m.Engine] = true
+	}
+	var out []mutant.EngineRun
+	for _, run := range baseline.Engines {
+		if asked[run.Engine] || !open[run.Engine] && run.Status != mutant.EngineFailed {
+			continue
+		}
+		out = append(out, mutant.EngineRun{Engine: run.Engine, Language: run.Language, Files: run.Files, Status: mutant.EngineFailed,
+			Reason: "it was left out of this re-check, but the run it re-checks needs it",
+			Hint:   "run `" + meta.Name + " verify` without limiting the engines"})
+	}
+	return out
 }
 
 // LoadReport reads a report.json or baseline.json.
@@ -188,6 +216,9 @@ func check(ctx context.Context, opts *Options) (*mutant.Report, error) {
 	}
 	mutant.AssignKeys(r.Mutants)
 	mutant.Sort(r.Mutants)
+	if err := Accept(opts.Root, r.Mutants); err != nil {
+		return nil, err
+	}
 	r.Summary = mutant.Summarize(r.Mutants)
 	r.Duration = opts.Now().Sub(started)
 	return r, nil
@@ -216,7 +247,10 @@ func runEngine(ctx context.Context, opts *Options, scope *diffscope.Scope, e eng
 	switch {
 	case errors.As(err, &failure):
 		run.Status, run.Reason, run.Hint, run.Log = mutant.EngineFailed, failure.Reason, failure.Hint, failure.Log
-		return run, nil, nil
+		if len(failure.Files) > 0 {
+			run.Files = failure.Files
+		}
+		return run, ms, nil // ms holds what could be checked, if anything
 	case err != nil:
 		// An unexpected adapter error is recorded like a Failure: it makes
 		// this engine's result unknown but must not hide the others'.

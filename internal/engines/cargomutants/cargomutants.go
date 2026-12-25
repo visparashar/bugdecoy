@@ -5,14 +5,15 @@
 package cargomutants
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
+	"github.com/visparashar/catchcheck/internal/diffscope"
 	"github.com/visparashar/catchcheck/internal/engine"
 	"github.com/visparashar/catchcheck/internal/mutant"
 )
@@ -35,8 +36,9 @@ func (Engine) Owns(path string) bool {
 		filepath.Base(path) != "build.rs"
 }
 
-// Run implements engine.Engine. It runs cargo-mutants once per Cargo package
-// or workspace root, with a patch restricted to that package's files.
+// Run implements engine.Engine. It runs cargo-mutants once per Cargo workspace
+// (a package outside any workspace counts as one), with a patch restricted to
+// that workspace's files.
 func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, error) {
 	cargo, err := req.Exec.LookPath("cargo")
 	if err != nil {
@@ -46,23 +48,50 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 		return nil, &engine.Failure{Engine: e.Name(), Reason: "cargo-mutants is not installed",
 			Hint: "install it with: cargo install --locked cargo-mutants"}
 	}
-	root, ok := workspaceRoot(req.Root, req.Files)
-	if !ok {
-		return nil, &engine.Failure{Engine: e.Name(), Reason: "no Cargo.toml found above the changed Rust files"}
-	}
-	patch, err := req.Scope.Patch(ctx, req.Git, req.Files)
+	// Cargo prints real paths, so compare them with the real project root.
+	root, err := filepath.EvalSymlinks(req.Root)
 	if err != nil {
 		return nil, err
 	}
-	patch = rebase(patch, root)
-	patchPath := filepath.Join(req.WorkDir, "changes.diff")
+	workspaces, orphans, err := byWorkspace(ctx, req, cargo, root)
+	if err != nil {
+		return nil, err
+	}
+	var all []mutant.Mutant
+	for i, ws := range engine.SortedKeys(workspaces) {
+		ms, err := e.runWorkspace(ctx, req, cargo, ws, workspaces[ws], filepath.Join(req.WorkDir, strconv.Itoa(i)))
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range ms {
+			m.File = relPath(root, filepath.Join(ws, filepath.FromSlash(m.File)))
+			all = append(all, m)
+		}
+	}
+	if len(orphans) > 0 {
+		return all, &engine.Failure{Engine: e.Name(), Reason: "no Cargo.toml found above " + strings.Join(orphans, ", "), Files: orphans}
+	}
+	return all, nil
+}
+
+// runWorkspace mutates files, which are relative to the workspace directory
+// ws, and returns mutants with paths relative to it too.
+func (e Engine) runWorkspace(ctx context.Context, req engine.Request, cargo, ws string, files []string, out string) ([]mutant.Mutant, error) {
+	scope := diffscope.Scope{Root: ws, MergeBase: req.Scope.MergeBase}
+	patch, err := scope.Patch(ctx, req.Git, files)
+	if err != nil {
+		return nil, err
+	}
+	patchPath := out + ".diff"
 	if err := os.WriteFile(patchPath, []byte(patch), 0o600); err != nil {
 		return nil, err
 	}
 	cmd := engine.Command{
-		Dir:  filepath.Join(req.Root, filepath.FromSlash(root)),
+		Dir:  ws,
 		Name: cargo,
-		Args: []string{"mutants", "--in-diff", patchPath, "--output", req.WorkDir, "--no-shuffle", "--colors", "never"},
+		// Without --workspace, a workspace whose root is itself a package
+		// would have only that package mutated.
+		Args: []string{"mutants", "--workspace", "--in-diff", patchPath, "--output", out, "--no-shuffle", "--colors", "never"},
 	}
 	cmd.Args = append(cmd.Args, req.Args...)
 	res, err := req.Exec.Run(ctx, cmd, req.Log)
@@ -78,9 +107,9 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 			Hint: "make `cargo test` pass first", Log: engine.Tail(res.Output, 30)}
 	default:
 		return nil, &engine.Failure{Engine: e.Name(), Reason: fmt.Sprintf("cargo mutants exited with code %d", res.ExitCode),
-			Hint: "run `" + cmd.String() + "` to see the full error", Log: engine.Tail(res.Output, 30)}
+			Hint: "run `" + cmd.String() + "` in " + ws + " to see the full error", Log: engine.Tail(res.Output, 30)}
 	}
-	return Load(filepath.Join(req.WorkDir, "mutants.out"), root)
+	return Load(filepath.Join(out, "mutants.out"))
 }
 
 // Import implements engine.Importer. reportPath is a mutants.out directory
@@ -90,55 +119,52 @@ func (Engine) Import(_ string, reportPath string) ([]mutant.Mutant, error) {
 	if filepath.Base(reportPath) == "outcomes.json" {
 		dir = filepath.Dir(reportPath)
 	}
-	return Load(dir, ".")
+	return Load(dir)
 }
 
-// workspaceRoot picks the directory cargo-mutants should run in: the
-// outermost Cargo.toml above the changed files, so workspaces run once.
-func workspaceRoot(root string, files []string) (string, bool) {
-	best := ""
-	for _, f := range files {
-		dir := filepath.ToSlash(filepath.Dir(f))
-		found := ""
-		for {
-			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(dir), "Cargo.toml")); err == nil {
-				found = dir
-			}
-			if dir == "." {
-				break
-			}
-			dir = filepath.ToSlash(filepath.Dir(dir))
+// byWorkspace groups the changed files by the workspace directory Cargo says
+// they belong to, as paths relative to it. The workspace can be above the
+// project root, when the project is one member of it. Files outside any
+// package are returned in orphans.
+func byWorkspace(ctx context.Context, req engine.Request, cargo, root string) (groups map[string][]string, orphans []string, err error) {
+	packages, orphans := engine.GroupByModule(root, req.Files, "Cargo.toml")
+	groups = map[string][]string{}
+	for _, pkg := range engine.SortedKeys(packages) {
+		ws, err := workspaceRoot(ctx, req.Exec, cargo, filepath.Join(root, filepath.FromSlash(pkg)))
+		if err != nil {
+			return nil, nil, err
 		}
-		if found == "" {
-			continue
-		}
-		if best == "" || len(found) < len(best) {
-			best = found
+		for _, f := range packages[pkg] {
+			groups[ws] = append(groups[ws], relPath(ws, filepath.Join(root, filepath.FromSlash(f))))
 		}
 	}
-	return best, best != ""
+	return groups, orphans, nil
 }
 
-// rebase rewrites the paths in a git patch so they are relative to dir,
-// which is where cargo-mutants runs and how it resolves the patch.
-func rebase(patch, dir string) string {
-	if dir == "." {
-		return patch
+// workspaceRoot asks Cargo for the workspace directory of the package in dir.
+// If Cargo cannot tell, it is dir itself, where cargo-mutants will then fail
+// with Cargo's own explanation.
+func workspaceRoot(ctx context.Context, exec engine.Executor, cargo, dir string) (string, error) {
+	res, err := exec.Run(ctx, engine.Command{Dir: dir, Name: cargo,
+		Args: []string{"locate-project", "--workspace", "--message-format", "plain"}}, nil)
+	if err != nil {
+		return "", err
 	}
-	prefix := dir + "/"
-	r := strings.NewReplacer("a/"+prefix, "a/", "b/"+prefix, "b/")
-	var b strings.Builder
-	sc := bufio.NewScanner(strings.NewReader(patch))
-	sc.Buffer(make([]byte, 1024*1024), 64*1024*1024)
-	for sc.Scan() {
-		line := sc.Text()
-		if strings.HasPrefix(line, "diff --git ") || strings.HasPrefix(line, "--- ") || strings.HasPrefix(line, "+++ ") {
-			line = r.Replace(line)
+	for _, line := range strings.Split(res.Output, "\n") { // warnings may surround the path
+		if line = strings.TrimSpace(line); filepath.IsAbs(line) && filepath.Base(line) == "Cargo.toml" {
+			return filepath.Dir(line), nil
 		}
-		b.WriteString(line)
-		b.WriteByte('\n')
 	}
-	return b.String()
+	return dir, nil
+}
+
+// relPath is path relative to dir, with slashes. Both are absolute.
+func relPath(dir, path string) string {
+	rel, err := filepath.Rel(dir, path)
+	if err != nil { // different Windows drives
+		rel = path
+	}
+	return filepath.ToSlash(rel)
 }
 
 type outcomes struct {
@@ -167,10 +193,9 @@ type scenario struct {
 	} `json:"Mutant"`
 }
 
-// Load reads outcomes.json from a mutants.out directory. dir is the package
-// directory relative to the project root; cargo-mutants reports paths
-// relative to it.
-func Load(outDir, dir string) ([]mutant.Mutant, error) {
+// Load reads outcomes.json from a mutants.out directory. The mutants' paths
+// are relative to the workspace cargo-mutants ran in.
+func Load(outDir string) ([]mutant.Mutant, error) {
 	data, err := os.ReadFile(filepath.Join(outDir, "outcomes.json"))
 	if os.IsNotExist(err) {
 		return nil, nil // an empty diff produces no output directory
@@ -178,14 +203,14 @@ func Load(outDir, dir string) ([]mutant.Mutant, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Parse(data, dir, func(rel string) string {
+	return Parse(data, func(rel string) string {
 		return mutatedLine(filepath.Join(outDir, filepath.FromSlash(rel)))
 	})
 }
 
 // Parse maps outcomes.json onto mutants. readDiff, if not nil, returns the
 // mutated line from a mutant's diff file.
-func Parse(data []byte, dir string, readDiff func(rel string) string) ([]mutant.Mutant, error) {
+func Parse(data []byte, readDiff func(rel string) string) ([]mutant.Mutant, error) {
 	var o outcomes
 	if err := json.Unmarshal(data, &o); err != nil {
 		return nil, fmt.Errorf("reading cargo-mutants outcomes: %w", err)
@@ -203,7 +228,7 @@ func Parse(data []byte, dir string, readDiff func(rel string) string) ([]mutant.
 		}
 		mu := mutant.Mutant{
 			Engine:      "cargo-mutants",
-			File:        engine.Join(dir, filepath.ToSlash(m.File)),
+			File:        filepath.ToSlash(m.File),
 			Line:        m.Span.Start.Line,
 			Column:      m.Span.Start.Column,
 			Mutator:     m.Genre,

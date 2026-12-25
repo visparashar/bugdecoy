@@ -250,3 +250,25 @@ func TestRunnerArgsWithoutConfig(t *testing.T) {
 		t.Errorf("no runner plugin installed, yet --testRunner %s", got)
 	}
 }
+
+func TestRunReportsFilesOutsideAnyPackage(t *testing.T) {
+	report := enginetest.ReadFile(t, "testdata/mutation.json")
+	exec := &enginetest.Exec{Paths: map[string]string{"npx": "n"}}
+	exec.Handler = func(c engine.Command) (engine.Outcome, error) {
+		enginetest.WriteFile(t, filepath.Join(c.Dir, "reports/mutation/mutation.json"), report)
+		return engine.Outcome{}, nil
+	}
+	req := setup(t, exec, false)
+	req.Root = t.TempDir()
+	enginetest.WriteFile(t, filepath.Join(req.Root, "web/package.json"), []byte("{}"))
+	enginetest.WriteFile(t, filepath.Join(req.Root, "web/node_modules/@stryker-mutator/core/package.json"), []byte("{}"))
+	req.Files = []string{"scripts/gen.js", "web/src/pricing.ts"}
+	ms, err := stryker.Engine{}.Run(context.Background(), req)
+	var f *engine.Failure
+	if !errors.As(err, &f) || strings.Join(f.Files, " ") != "scripts/gen.js" {
+		t.Errorf("err = %v", err)
+	}
+	if len(ms) == 0 {
+		t.Error("the mutants of the package that was checked were lost")
+	}
+}

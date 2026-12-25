@@ -102,8 +102,9 @@ Usage:
 
 Run "%[1]s <command> -h" for the flags of a command.
 
-Exit codes: 0 ok, 1 error, 2 mutants escaped (run --fail-on-escaped, verify),
-3 an engine could not run (the result is incomplete, not 0%%).
+Exit codes: 0 ok, 1 error, 2 mutants escaped (run --fail-on-escaped) or
+verify did not pass, 3 an engine could not check everything (the result is
+incomplete, not 0%%).
 `, meta.Name)
 }
 
@@ -224,10 +225,22 @@ func (a *App) verify(ctx context.Context, args []string) (int, error) {
 	a.print(c.format, v, report.VerifyMarkdown(v), func() {
 		md := report.VerifyMarkdown(v)
 		fmt.Fprintln(a.Stdout, strings.TrimPrefix(strings.SplitN(md, "\n", 2)[0], "# "))
-		fmt.Fprintf(a.Stdout, "Now caught: %d, still escaping: %d, newly escaping: %d, no longer present: %d\n",
+		fmt.Fprintf(a.Stdout, "Now caught: %d, still escaping: %d, newly escaping: %d, no longer present: %d",
 			len(v.NowKilled), len(v.StillEscaped), len(v.NewEscaped), len(v.Gone))
-		for _, m := range append(append([]mutant.Mutant{}, v.StillEscaped...), v.NewEscaped...) {
-			fmt.Fprintf(a.Stdout, "  %s:%d  %s\n", m.File, m.Line, m.Description)
+		if n := len(v.Accepted); n > 0 {
+			fmt.Fprintf(a.Stdout, ", accepted: %d", n)
+		}
+		if n := len(v.NotChecked); n > 0 {
+			fmt.Fprintf(a.Stdout, ", not re-checked: %d", n)
+		}
+		fmt.Fprintln(a.Stdout)
+		a.engineProblems(v.Current)
+		a.list(v.StillEscaped, "")
+		a.list(v.NewEscaped, "")
+		a.list(v.Gone, " (no longer present)")
+		a.list(v.NotChecked, " (not re-checked)")
+		if len(v.Gone) > 0 {
+			fmt.Fprintf(a.Stdout, "If the code was meant to change, check the new code with: %s run\n", meta.Name)
 		}
 		fmt.Fprintf(a.Stdout, "\nDetails: %s\n", filepath.Join(relState(c.root), loop.VerifyMD))
 	})
@@ -296,6 +309,9 @@ func (a *App) importReport(ctx context.Context, args []string) (int, error) {
 	}
 	mutant.AssignKeys(ms)
 	mutant.Sort(ms)
+	if err := loop.Accept(root, ms); err != nil {
+		return ExitError, err
+	}
 	r.Mutants, r.Summary = ms, mutant.Summarize(ms)
 	r.Engines[0].Mutants = len(ms)
 	a.print(c.format, r, report.Markdown(r), func() { a.summary(r) })
@@ -391,6 +407,17 @@ func (a *App) print(format string, v any, markdown string, text func()) {
 func (a *App) summary(r *mutant.Report) {
 	fmt.Fprintln(a.Stdout, report.Headline(r))
 	fmt.Fprintf(a.Stdout, "Score on changed lines: %s\n", report.ScoreText(r))
+	a.engineProblems(r)
+	a.list(r.Escaped(), "")
+}
+
+func (a *App) list(ms []mutant.Mutant, note string) {
+	for _, m := range ms {
+		fmt.Fprintf(a.Stdout, "  %s:%d  %s%s\n", m.File, m.Line, m.Description, note)
+	}
+}
+
+func (a *App) engineProblems(r *mutant.Report) {
 	for _, e := range r.Engines {
 		if e.Status == mutant.EngineFailed {
 			fmt.Fprintf(a.Stdout, "Engine %s failed: %s\n", e.Engine, e.Reason)
@@ -398,9 +425,6 @@ func (a *App) summary(r *mutant.Report) {
 				fmt.Fprintf(a.Stdout, "  Fix: %s\n", e.Hint)
 			}
 		}
-	}
-	for _, m := range r.Escaped() {
-		fmt.Fprintf(a.Stdout, "  %s:%d  %s\n", m.File, m.Line, m.Description)
 	}
 }
 

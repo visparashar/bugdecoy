@@ -123,6 +123,7 @@ func TestToolCalls(t *testing.T) {
 		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"mutation_check","arguments":{"engines":"cobol"}}}`,
 		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"nope","arguments":{}}}`,
 		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"mutation_check","arguments":{"base":"missing-ref"}}}`,
+		`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"mutation_verify","arguments":{"engines":"python"}}}`,
 	)
 	text := func(i int) string { return replies[i].Result.Content[0].Text }
 	if !replies[0].Result.IsError || !strings.Contains(text(0), "no baseline") {
@@ -134,7 +135,7 @@ func TestToolCalls(t *testing.T) {
 	if replies[2].Result.IsError || !strings.Contains(text(2), "Re-check failed") {
 		t.Errorf("verify: %s", text(2))
 	}
-	for i, want := range map[int]string{3: "no such base", 4: "unknown engine", 5: "unknown tool", 6: "missing-ref"} {
+	for i, want := range map[int]string{3: "no such base", 4: "unknown engine", 5: "unknown tool", 6: "missing-ref", 7: "Re-check failed"} {
 		if !replies[i].Result.IsError || !strings.Contains(text(i), want) {
 			t.Errorf("reply %d: %+v", i, replies[i])
 		}

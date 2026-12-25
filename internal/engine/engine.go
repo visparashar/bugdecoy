@@ -32,7 +32,9 @@ type Engine interface {
 	Owns(path string) bool
 	// Run mutates req.Files and returns every mutant the tool reported. The
 	// core drops mutants outside the changed lines, so adapters may return
-	// more than were asked for when their tool cannot scope by line.
+	// more than were asked for when their tool cannot scope by line. A
+	// *Failure means no result, or an incomplete one when mutants come with
+	// it; a file that was not looked at must never pass for a clean one.
 	Run(ctx context.Context, req Request) ([]mutant.Mutant, error)
 }
 
@@ -88,6 +90,8 @@ type Failure struct {
 	Reason string // what went wrong, in one sentence
 	Hint   string // what the user can do about it
 	Log    string // the tail of the tool's output
+	// Files are the changed files left unchecked, when others were checked.
+	Files []string
 }
 
 func (f *Failure) Error() string {

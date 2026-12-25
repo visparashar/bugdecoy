@@ -55,9 +55,6 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 		return nil, &engine.Failure{Engine: e.Name(), Reason: "npx was not found", Hint: "install Node.js 18 or newer"}
 	}
 	packages, orphans := engine.GroupByModule(req.Root, req.Files, "package.json")
-	if len(packages) == 0 {
-		return nil, &engine.Failure{Engine: e.Name(), Reason: "no package.json found above " + strings.Join(orphans, ", ")}
-	}
 	var all []mutant.Mutant
 	for _, pkg := range engine.SortedKeys(packages) {
 		dir := filepath.Join(req.Root, filepath.FromSlash(pkg))
@@ -91,6 +88,9 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 			return nil, err
 		}
 		all = append(all, ms...)
+	}
+	if len(orphans) > 0 {
+		return all, &engine.Failure{Engine: e.Name(), Reason: "no package.json found above " + strings.Join(orphans, ", "), Files: orphans}
 	}
 	return all, nil
 }

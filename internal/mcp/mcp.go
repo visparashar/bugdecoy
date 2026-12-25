@@ -97,7 +97,8 @@ func (s *Server) handle(ctx context.Context, req request) (any, *rpcError) {
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": meta.Name, "version": meta.Version},
 			"instructions": "Call mutation_check after writing code and tests. Fix every escaped mutant by adding or " +
-				"strengthening tests, never by editing production code, then call mutation_verify.",
+				"strengthening tests, never by editing production code, then call mutation_verify. If no test can catch a " +
+				"mutant, add its key and the reason to " + meta.AcceptedFile + " and tell the user, who has to agree.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -138,7 +139,8 @@ func tools() []map[string]any {
 		{
 			"name": "mutation_verify",
 			"description": "Re-run the last mutation_check and report which escaped mutants the new tests now catch. " +
-				"Passes only when every one is caught and no new mutant escapes.",
+				"Passes only when every one is caught, or accepted with a reason in " + meta.AcceptedFile + ", and no new " +
+				"mutant escapes. Code that was changed or removed to make a mutant disappear does not pass.",
 			"inputSchema": map[string]any{
 				"type":       "object",
 				"properties": map[string]any{"engines": engineArg},

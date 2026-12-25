@@ -18,12 +18,18 @@ import (
 
 // fakeEngine owns .go files and reports whatever its results function says.
 type fakeEngine struct {
+	name    string // default "fake"
 	results func(req engine.Request) ([]mutant.Mutant, error)
 	calls   int
 	files   []string
 }
 
-func (f *fakeEngine) Name() string          { return "fake" }
+func (f *fakeEngine) Name() string {
+	if f.name != "" {
+		return f.name
+	}
+	return "fake"
+}
 func (f *fakeEngine) Language() string      { return "Fake" }
 func (f *fakeEngine) Tool() string          { return "FakeTool" }
 func (f *fakeEngine) Owns(path string) bool { return strings.HasSuffix(path, ".go") }
@@ -121,6 +127,9 @@ func TestRunRecordsEngineFailure(t *testing.T) {
 		}
 		if !r.Failed() || r.Engines[0].Reason == "" {
 			t.Errorf("failure not recorded: %+v", r.Engines)
+		}
+		if strings.Join(r.Engines[0].Files, " ") != "calc.go" {
+			t.Errorf("unchecked files = %v, want all of them", r.Engines[0].Files)
 		}
 	}
 }
@@ -265,5 +274,73 @@ func TestEngineArgsReachTheEngineAndVerifyReusesThem(t *testing.T) {
 	}
 	if len(got) != 3 || got[0][0] != "--fast" || got[1][0] != "--fast" || got[2][0] != "--slow" {
 		t.Errorf("engine saw %v, want the run's arguments reused, then the new ones", got)
+	}
+}
+
+func TestVerifyFailsWhenTheCodeIsRemovedInsteadOfTested(t *testing.T) {
+	root := repo(t)
+	e := &fakeEngine{results: func(engine.Request) ([]mutant.Mutant, error) {
+		return []mutant.Mutant{survivedAt(6, "`>=` became `>`")}, nil
+	}}
+	if _, err := loop.Run(context.Background(), options(root, e)); err != nil {
+		t.Fatal(err)
+	}
+	enginetest.WriteFile(t, filepath.Join(root, "calc.go"), []byte(base))
+	v, err := loop.Verify(context.Background(), options(root, e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Passed() || len(v.Gone) != 1 {
+		t.Errorf("reverting the code passed: %+v", v)
+	}
+}
+
+func TestVerifyCannotPassForEnginesItLeftOut(t *testing.T) {
+	survive := func(req engine.Request) ([]mutant.Mutant, error) {
+		return []mutant.Mutant{survivedAt(6, "`>=` became `>`")}, nil
+	}
+	kill := func(req engine.Request) ([]mutant.Mutant, error) {
+		m := survivedAt(6, "`>=` became `>`")
+		m.Status = mutant.Killed
+		return []mutant.Mutant{m}, nil
+	}
+	broken := func(req engine.Request) ([]mutant.Mutant, error) {
+		return nil, &engine.Failure{Engine: "fake", Reason: "tool missing"}
+	}
+	other := &fakeEngine{name: "other", results: func(engine.Request) ([]mutant.Mutant, error) { return nil, nil }}
+	for name, tt := range map[string]struct {
+		run    func(engine.Request) ([]mutant.Mutant, error)
+		passed bool
+		open   int
+	}{
+		"escaped mutants": {survive, false, 1},
+		"no result yet":   {broken, false, 0},
+		"all caught":      {kill, true, 0},
+	} {
+		root := repo(t)
+		if _, err := loop.Run(context.Background(), options(root, &fakeEngine{results: tt.run})); err != nil {
+			t.Fatal(err)
+		}
+		v, err := loop.Verify(context.Background(), options(root, other))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.Passed() != tt.passed || v.Current.Failed() == tt.passed || len(v.NotChecked) != tt.open || len(v.Gone) != 0 {
+			t.Errorf("%s: passed %v, not checked %d, gone %d, engines %+v", name, v.Passed(), len(v.NotChecked), len(v.Gone), v.Current.Engines)
+		}
+	}
+}
+
+func TestRunKeepsPartialResults(t *testing.T) {
+	root := repo(t)
+	e := &fakeEngine{results: func(engine.Request) ([]mutant.Mutant, error) {
+		return []mutant.Mutant{survivedAt(6, "`>=` became `>`")}, &engine.Failure{Engine: "fake", Reason: "skipped one", Files: []string{"tools/x.go"}}
+	}}
+	r, err := loop.Run(context.Background(), options(root, e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Failed() || len(r.Escaped()) != 1 || r.Engines[0].Mutants != 1 || strings.Join(r.Engines[0].Files, " ") != "tools/x.go" {
+		t.Errorf("report = %+v", r)
 	}
 }

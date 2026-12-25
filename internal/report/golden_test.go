@@ -56,6 +56,10 @@ func TestGoldenRunReport(t *testing.T) {
 
 	allCaught := reportWith(ok, mutant.Mutant{Key: "k", File: "a.go", Line: 1, Status: mutant.Killed})
 	golden(t, "run-all-caught", report.Markdown(allCaught))
+
+	accepted := sampleMutants()
+	accepted[0].Accepted = "q is never 10 here"
+	golden(t, "run-accepted", report.Markdown(reportWith(ok, accepted...)))
 }
 
 func TestGoldenVerifyReport(t *testing.T) {
@@ -67,6 +71,14 @@ func TestGoldenVerifyReport(t *testing.T) {
 
 	fixed[1].Status = mutant.Killed
 	golden(t, "verify-passed", report.VerifyMarkdown(mutant.Compare(baseline, reportWith(ok, fixed[:3]...))))
+
+	// One accepted, one gone.
+	before := sampleMutants()
+	before[0].Accepted = "q is never 10 here"
+	golden(t, "verify-gone", report.VerifyMarkdown(mutant.Compare(reportWith(ok, before...), reportWith(ok, before[0], before[2]))))
+	golden(t, "verify-accepted", report.VerifyMarkdown(mutant.Compare(reportWith(ok, before...), reportWith(ok, before[0], fixed[1], before[2]))))
+	engines := []mutant.EngineRun{{Engine: "pit", Language: "Java/Kotlin", Status: mutant.EngineFailed, Reason: "mvn was not found on PATH"}}
+	golden(t, "verify-not-checked", report.VerifyMarkdown(mutant.Compare(baseline, reportWith(engines))))
 }
 
 func TestScoreTextExact(t *testing.T) {

@@ -126,9 +126,9 @@ func TestVerifyMarkdown(t *testing.T) {
 		mutant.Mutant{Key: "n", File: "x.go", Line: 4, Status: mutant.Survived, Description: "d4"})
 	md := report.VerifyMarkdown(mutant.Compare(baseline, current))
 	for _, want := range []string{
-		"# Re-check failed: 1 mutant still escapes; 1 new mutant escapes",
+		"# Re-check failed: 1 mutant still escapes; 1 new mutant escapes; 1 mutant disappeared without being caught\n",
 		"- **Now caught:** 1", "- **Still escaping:** 1", "- **Newly escaping:** 1", "- **No longer present (code changed):** 1",
-		"## Still escaping", "## Newly escaping", "- `x.go:1` d1 by `TestA`", "## No longer present", "- `x.go:3` d3",
+		"## Still escaping", "## Newly escaping", "- `x.go:1` d1 by `TestA`", "## No longer present", "- `x.go:3` d3", "run `catchcheck run` again",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("verify report lacks %q\n%s", want, md)
@@ -143,7 +143,26 @@ func TestVerifyMarkdown(t *testing.T) {
 
 	failed := reportWith([]mutant.EngineRun{{Engine: "pit", Status: mutant.EngineFailed, Reason: "boom"}})
 	md = report.VerifyMarkdown(mutant.Compare(reportWith(ok), failed))
-	if !strings.Contains(md, "an engine failed, so the result is incomplete") || !strings.Contains(md, "## Engine problems") {
+	if !strings.Contains(md, "an engine gave no full result, so the re-check is incomplete") || !strings.Contains(md, "## Engine problems") {
 		t.Errorf("engine failure not reported:\n%s", md)
+	}
+}
+
+func TestHeadlineNamesWhatItLeavesOut(t *testing.T) {
+	failed := []mutant.EngineRun{{Engine: "mutmut", Language: "Python", Status: mutant.EngineFailed, Files: []string{"tools/gen.py"}}}
+	caught := mutant.Mutant{Status: mutant.Killed}
+	accepted := mutant.Mutant{Status: mutant.Survived, Accepted: "why"}
+	for _, tt := range []struct {
+		r    *mutant.Report
+		want string
+	}{
+		{reportWith(failed, caught), "The one mutant on the changed lines was caught by the tests, but some files were not checked"},
+		{reportWith(ok, caught, accepted), "The one mutant on the changed lines was caught by the tests, 1 more accepted without a test"},
+		{reportWith(ok, accepted), "Nothing left to check: 1 mutant on the changed lines accepted without a test"},
+		{reportWith(failed, accepted), "No result: the mutation engine could not run (see Engine problems)"},
+	} {
+		if got := report.Headline(tt.r); got != tt.want {
+			t.Errorf("Headline = %q, want %q", got, tt.want)
+		}
 	}
 }

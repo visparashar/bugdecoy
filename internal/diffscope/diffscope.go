@@ -97,9 +97,10 @@ type Git interface {
 // ExecGit runs the git binary found on PATH.
 type ExecGit struct{}
 
-// Run executes git in dir and returns its standard output.
+// Run executes git in dir and returns its standard output. Paths are printed
+// as they are: git would otherwise write "\303\251" for an "é" in a name.
 func (ExecGit) Run(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.quotePath=false"}, args...)...)
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -123,6 +124,23 @@ func contains(list []string, s string) bool {
 	return false
 }
 
+// diffArgs starts every git diff whose paths are read back. The prefixes are
+// spelled out because diff.mnemonicPrefix and diff.noprefix in a user's git
+// config change them, and a path that is misread is a change nobody checks.
+func diffArgs(args ...string) []string {
+	return append([]string{"diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"}, args...)
+}
+
+// untracked lists the files git does not know yet, limited to paths if any
+// are given. NUL separators keep names with quotes or newlines intact.
+func untracked(ctx context.Context, git Git, root string, paths ...string) ([]string, error) {
+	out, err := git.Run(ctx, root, append([]string{"ls-files", "-z", "--others", "--exclude-standard", "--"}, paths...)...)
+	if err != nil {
+		return nil, err
+	}
+	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 }), nil
+}
+
 // Compute finds the lines that differ between base and the working tree of
 // the project at root. Committed, staged, unstaged and untracked changes all
 // count, so the same command works in CI and while an agent is still editing.
@@ -138,7 +156,7 @@ func Compute(ctx context.Context, git Git, root, base string) (*Scope, error) {
 	if out, err := git.Run(ctx, abs, "merge-base", base, "HEAD"); err == nil && strings.TrimSpace(out) != "" {
 		mergeBase = strings.TrimSpace(out)
 	}
-	out, err := git.Run(ctx, abs, "diff", "--relative", "-U0", "--no-color", "--no-ext-diff", "-M", mergeBase, "--")
+	out, err := git.Run(ctx, abs, diffArgs("--relative", "-U0", "-M", mergeBase, "--")...)
 	if err != nil {
 		return nil, err
 	}
@@ -146,14 +164,11 @@ func Compute(ctx context.Context, git Git, root, base string) (*Scope, error) {
 	if err != nil {
 		return nil, err
 	}
-	untracked, err := git.Run(ctx, abs, "ls-files", "--others", "--exclude-standard")
+	added, err := untracked(ctx, git, abs)
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range strings.Split(strings.TrimSpace(untracked), "\n") {
-		if p == "" {
-			continue
-		}
+	for _, p := range added {
 		n, err := countLines(filepath.Join(abs, filepath.FromSlash(p)))
 		if err != nil || n == 0 {
 			continue // unreadable or empty files cannot hold mutants
@@ -171,21 +186,18 @@ func (s *Scope) Patch(ctx context.Context, git Git, paths []string) (string, err
 	if len(paths) == 0 {
 		return "", nil
 	}
-	tracked, err := git.Run(ctx, s.Root, append([]string{"diff", "--relative", "--no-color", "--no-ext-diff", s.MergeBase, "--"}, paths...)...)
+	tracked, err := git.Run(ctx, s.Root, diffArgs(append([]string{"--relative", s.MergeBase, "--"}, paths...)...)...)
 	if err != nil {
 		return "", err
 	}
 	var b strings.Builder
 	b.WriteString(tracked)
-	untracked, err := git.Run(ctx, s.Root, append([]string{"ls-files", "--others", "--exclude-standard", "--"}, paths...)...)
+	added, err := untracked(ctx, git, s.Root, paths...)
 	if err != nil {
 		return "", err
 	}
-	for _, p := range strings.Split(strings.TrimSpace(untracked), "\n") {
-		if p == "" {
-			continue
-		}
-		d, err := git.Run(ctx, s.Root, "diff", "--no-index", "--no-color", "--", "/dev/null", p)
+	for _, p := range added {
+		d, err := git.Run(ctx, s.Root, diffArgs("--no-index", "--", "/dev/null", p)...)
 		if err != nil {
 			return "", err
 		}
