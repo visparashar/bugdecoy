@@ -1,82 +1,119 @@
 name: Release
 
-# Two ways to release:
-#   - Actions tab > Release > Run workflow, and type the version (v0.1.0).
-#     The workflow tests main, creates the tag and builds the release.
-#   - Or push a tag such as v0.1.0 yourself.
-# Either way GoReleaser builds Linux, macOS and Windows binaries with
-# checksums, and the moving major tag (v0) is updated for the GitHub Action.
+# How a release starts:
+#   - By itself: after every other job passed on main, CI calls this workflow
+#     with the version that scripts/next-version.sh picked, if it picked one.
+#   - By hand: Actions tab > Release > Run workflow, and type the version.
+#     Pre-releases such as v0.2.0-rc.1 are made this way.
+#   - By pushing a tag such as v0.1.0 yourself.
+#
+# Everything is built and the installer is tried before the tag is pushed, so
+# a failed build leaves nothing behind. Running it again for the same commit
+# picks up where it stopped. The tag and the release are made with the
+# workflow's own token, which starts no other workflow; nothing depends on that.
 
 on:
-  push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to release, for example v0.1.0"
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       version:
         description: "Version to release, for example v0.1.0"
         required: true
         type: string
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
 
 permissions:
-  contents: write
-
-concurrency:
-  group: release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
 
       - name: Check the version and branch
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          VERSION: ${{ inputs.version }}
-          REF: ${{ github.ref }}
+        id: check
         run: |
-          if [[ "$REF" != "refs/heads/main" ]]; then
-            echo "::error::Run the release from the main branch."
-            exit 1
-          fi
           if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
             echo "::error::'$VERSION' is not a version like v0.1.0."
             exit 1
           fi
-          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
-            echo "::error::$VERSION already exists."
+          if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != "refs/tags/$VERSION" ]]; then
+            echo "::error::Run the release from the main branch."
             exit 1
           fi
+          if tagged="$(git rev-parse -q --verify "refs/tags/$VERSION^{commit}")"; then
+            if [[ "$tagged" != "$(git rev-parse HEAD)" ]]; then
+              echo "::error::$VERSION already exists on another commit."
+              exit 1
+            fi
+          else
+            git tag "$VERSION" # pushed only after everything is built
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$VERSION" --silent 2>/dev/null; then
+            echo "$VERSION is already published for this commit."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-go@v7
+        if: steps.check.outputs.published != 'true'
+        with:
+          go-version-file: go.mod
 
       - name: Test before releasing
+        if: steps.check.outputs.published != 'true'
         run: go test ./...
 
-      - name: Create the tag
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          git tag "$VERSION"
-          git push origin "refs/tags/$VERSION"
-
-      - uses: goreleaser/goreleaser-action@v7
+      - name: Build the archives and checksums
+        if: steps.check.outputs.published != 'true'
+        uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
-          args: release --clean
+          args: release --clean --skip=publish
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ env.VERSION }}
+
+      - name: Try the installer on them
+        if: steps.check.outputs.published != 'true'
+        run: scripts/check-package.sh "$VERSION"
+
+      - name: Push the tag and publish the release
+        if: steps.check.outputs.published != 'true'
+        run: |
+          flags=()
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          git push origin "refs/tags/$VERSION"
+          gh release create "$VERSION" dist/*.tar.gz dist/*.zip dist/checksums.txt \
+            --verify-tag --title "$VERSION" --notes-file dist/CHANGELOG.md "${flags[@]}"
 
       - name: Move the major tag used by the GitHub Action
-        env:
-          VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
         run: |
-          case "$VERSION" in *-*) echo "Pre-release: major tag left as it is"; exit 0;; esac
           major="${VERSION%%.*}"
-          git tag -f "$major" "$VERSION"
+          newest="$(git tag --list "$major.*" --sort=-v:refname | sed '/-/d' | sed -n 1p)"
+          if [[ -z "$newest" ]]; then
+            echo "Only pre-releases so far: $major is not set."
+            exit 0
+          fi
+          commit="$(git rev-parse "$newest^{commit}")"
+          if [[ "$(git rev-parse -q --verify "refs/tags/$major^{commit}")" == "$commit" ]]; then
+            echo "$major already points at $newest."
+            exit 0
+          fi
+          git tag -f "$major" "$commit"
           git push -f origin "refs/tags/$major"

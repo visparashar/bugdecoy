@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+A version heading such as `## v0.2.0` releases that version when it reaches
+`main`. Fixes listed under Unreleased go out as patch versions before that; the
+releases page shows the commits in each one.
+
 ## Unreleased
 
 First version.
@@ -37,6 +41,7 @@ First version.
   and whatever the files are called, including names with accents.
 - Cancelling a run on Linux and macOS stops the processes the engine started.
 - GitHub Action, release configuration and a checksum-verified installer.
-- Release workflow that can be started from the Actions tab, CodeQL scanning,
-  Dependabot, issue and pull request templates, security policy and code of
+- Releases that start by themselves when the checks pass on `main`, or by hand
+  from the Actions tab.
+- CodeQL scanning, Dependabot, issue and pull request templates, security policy and code of
   conduct.
