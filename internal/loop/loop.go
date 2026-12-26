@@ -203,6 +203,8 @@ func check(ctx context.Context, opts *Options) (*mutant.Report, error) {
 		ChangedLines:  scope.LineCount(),
 		EngineArgs:    opts.EngineArgs,
 	}
+	r.Warnings = dropGenerated(scope)
+	r.Warnings = append(r.Warnings, removals(scope, opts.Engines)...)
 	src := &engine.SourceLines{Root: opts.Root}
 	for _, e := range opts.Engines {
 		files := scope.Paths(e.Owns)
@@ -223,6 +225,7 @@ func check(ctx context.Context, opts *Options) (*mutant.Report, error) {
 	if err := Accept(opts.Root, r.Mutants); err != nil {
 		return nil, err
 	}
+	r.Warnings = append(r.Warnings, skipped(r.Mutants)...)
 	r.Summary = mutant.Summarize(r.Mutants)
 	r.Duration = opts.Now().Sub(started)
 	return r, nil

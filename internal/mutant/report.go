@@ -20,6 +20,9 @@ type Report struct {
 	Summary       Summary       `json:"summary"`
 	Mutants       []Mutant      `json:"mutants"`
 	Duration      time.Duration `json:"durationNanos"`
+	// Warnings name parts of the change that no mutant can say anything
+	// about, such as deleted code. They do not affect the exit code.
+	Warnings []string `json:"warnings,omitempty"`
 	// EngineArgs are the extra tool arguments the run used, so that verify
 	// repeats the same run.
 	EngineArgs map[string][]string `json:"engineArgs,omitempty"`

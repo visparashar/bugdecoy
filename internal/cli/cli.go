@@ -242,6 +242,7 @@ func (a *App) verify(ctx context.Context, args []string) (int, error) {
 		if len(v.Gone) > 0 {
 			fmt.Fprintf(a.Stdout, "If the code was meant to change, check the new code with: %s run\n", meta.Name)
 		}
+		a.warnings(v.Current)
 		fmt.Fprintf(a.Stdout, "\nDetails: %s\n", filepath.Join(relState(c.root), loop.VerifyMD))
 	})
 	switch {
@@ -409,6 +410,13 @@ func (a *App) summary(r *mutant.Report) {
 	fmt.Fprintf(a.Stdout, "Score on changed lines: %s\n", report.ScoreText(r))
 	a.engineProblems(r)
 	a.list(r.Escaped(), "")
+	a.warnings(r)
+}
+
+func (a *App) warnings(r *mutant.Report) {
+	for _, w := range r.Warnings {
+		fmt.Fprintf(a.Stdout, "Warning: %s\n", w)
+	}
 }
 
 func (a *App) list(ms []mutant.Mutant, note string) {

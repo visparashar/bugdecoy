@@ -367,3 +367,20 @@ func TestAcceptedMutants(t *testing.T) {
 		}
 	}
 }
+
+func TestWarningsAreShown(t *testing.T) {
+	h := newHarness(t)
+	h.withGremlins("LIVED")
+	enginetest.WriteFile(t, filepath.Join(h.root, "pricing_test.go"), []byte("package pricing\n\nvar a = 1\n"))
+	enginetest.Git(t, h.root, "add", "pricing_test.go")
+	enginetest.Git(t, h.root, "commit", "-q", "-m", "test")
+	enginetest.WriteFile(t, filepath.Join(h.root, "pricing_test.go"), []byte("package pricing\n"))
+	const want = "Warning: Tests got shorter. Check that they still test as much as before: `pricing_test.go` (1 line fewer)\n"
+	if code := h.run("run", "--base", "main", "--quiet"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), want) {
+		t.Errorf("run: exit %d\n%s", code, h.stdout.String())
+	}
+	h.withGremlins("KILLED")
+	if code := h.run("verify", "--quiet"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), want) {
+		t.Errorf("verify: exit %d\n%s", code, h.stdout.String())
+	}
+}

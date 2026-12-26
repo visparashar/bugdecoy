@@ -322,3 +322,25 @@ func TestRunReportsFilesMutmutDidNotSee(t *testing.T) {
 		t.Errorf("got %d mutants, want the 11 of the file that was checked", len(ms))
 	}
 }
+
+func TestResultsStayOutOfGit(t *testing.T) {
+	for name, own := range map[string]string{"new": "", "kept": "!keep.py\n"} {
+		t.Run(name, func(t *testing.T) {
+			exec := &enginetest.Exec{Paths: map[string]string{"mutmut": "/bin/mutmut"}, Handler: func(c engine.Command) (engine.Outcome, error) {
+				enginetest.WriteFile(t, filepath.Join(c.Dir, "mutants/a.py"), []byte("x"))
+				return engine.Outcome{ExitCode: 1}, nil
+			}}
+			req := setup(t, exec)
+			ignore := filepath.Join(req.Root, "mutants/.gitignore")
+			want := "# mutmut's results are not source.\n*\n"
+			if own != "" {
+				enginetest.WriteFile(t, ignore, []byte(own))
+				want = own
+			}
+			_, _ = mutmut.Engine{}.Run(context.Background(), req)
+			if got := string(enginetest.ReadFile(t, ignore)); got != want {
+				t.Errorf(".gitignore = %q, want %q", got, want)
+			}
+		})
+	}
+}

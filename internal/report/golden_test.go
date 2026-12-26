@@ -87,3 +87,10 @@ func TestScoreTextExact(t *testing.T) {
 		t.Errorf("ScoreText = %q", got)
 	}
 }
+
+func TestGoldenWarnings(t *testing.T) {
+	r := reportWith(nil)
+	r.Warnings = []string{"Tests got shorter: `a_test.go` (3 lines fewer)"}
+	golden(t, "run-warnings", report.Markdown(r))
+	golden(t, "verify-warnings", report.VerifyMarkdown(mutant.Compare(reportWith(nil), r)))
+}

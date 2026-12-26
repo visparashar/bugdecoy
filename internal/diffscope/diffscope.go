@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // LineSet is a set of 1-based line numbers.
@@ -60,6 +61,7 @@ type Scope struct {
 	Base      string             // the ref the user asked to compare against
 	MergeBase string             // the commit the diff was taken from
 	Files     map[string]LineSet // slash-separated paths relative to Root
+	Removed   map[string]Removal // what the change took out, by old path
 }
 
 // Contains reports whether file:line is part of the change.
@@ -156,11 +158,11 @@ func Compute(ctx context.Context, git Git, root, base string) (*Scope, error) {
 	if out, err := git.Run(ctx, abs, "merge-base", base, "HEAD"); err == nil && strings.TrimSpace(out) != "" {
 		mergeBase = strings.TrimSpace(out)
 	}
-	out, err := git.Run(ctx, abs, diffArgs("--relative", "-U0", "-M", mergeBase, "--")...)
+	out, err := git.Run(ctx, abs, diffArgs("--relative", "-U0", "--inter-hunk-context=0", "-M", mergeBase, "--")...)
 	if err != nil {
 		return nil, err
 	}
-	files, err := ParseUnifiedDiff(strings.NewReader(out))
+	files, removed, err := parseDiff(strings.NewReader(out))
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +179,7 @@ func Compute(ctx context.Context, git Git, root, base string) (*Scope, error) {
 		ls.Add(1, n)
 		files[p] = ls
 	}
-	return &Scope{Root: abs, Base: base, MergeBase: mergeBase, Files: files}, nil
+	return &Scope{Root: abs, Base: base, MergeBase: mergeBase, Files: files, Removed: removed}, nil
 }
 
 // Patch returns a unified diff of the given paths from the merge base to the
@@ -206,41 +208,95 @@ func (s *Scope) Patch(ctx context.Context, git Git, paths []string) (string, err
 	return b.String(), nil
 }
 
+// Removal counts the lines a change took out of a file. Blank lines, comments
+// and lone brackets do not count, since removing them changes no behaviour.
+type Removal struct {
+	Net  int // removed lines minus added ones
+	Pure int // removed lines with nothing put in their place
+}
+
 // ParseUnifiedDiff reads a unified diff and returns the added or changed
 // lines of each file on the new side. Deleted files and pure deletions
 // contribute nothing, since removed code cannot be mutated.
 func ParseUnifiedDiff(r io.Reader) (map[string]LineSet, error) {
-	files := map[string]LineSet{}
-	var current string
+	files, _, err := parseDiff(r)
+	return files, err
+}
+
+// parseDiff also returns what the diff removed, by the file's old path.
+func parseDiff(r io.Reader) (map[string]LineSet, map[string]Removal, error) {
+	files, removed := map[string]LineSet{}, map[string]Removal{}
+	var before, after string // the file's old and new path
+	var minus, plus int      // lines left in the current hunk, per side
+	pure := false
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1024*1024), 64*1024*1024)
 	for sc.Scan() {
 		line := sc.Text()
 		switch {
-		case strings.HasPrefix(line, "+++ "):
-			current = diffPath(strings.TrimPrefix(line, "+++ "))
-		case strings.HasPrefix(line, "@@ ") && current != "":
-			start, count, err := parseHunkNew(line)
-			if err != nil {
-				return nil, err
+		// Inside a hunk first: a removed "-- x" also starts with "--- ".
+		case minus > 0 && strings.HasPrefix(line, "-"):
+			minus--
+			if matters(line[1:]) {
+				c := removed[before]
+				c.Net++
+				if pure {
+					c.Pure++
+				}
+				removed[before] = c
 			}
-			if count == 0 {
+		case plus > 0 && strings.HasPrefix(line, "+"):
+			plus--
+			if before != "" && matters(line[1:]) {
+				c := removed[before]
+				c.Net--
+				removed[before] = c
+			}
+		case strings.HasPrefix(line, " "): // a line of context
+			minus--
+			plus--
+		case strings.HasPrefix(line, "--- "):
+			before = diffPath(strings.TrimPrefix(line, "--- "), "a/")
+		case strings.HasPrefix(line, "+++ "):
+			after = diffPath(strings.TrimPrefix(line, "+++ "), "b/")
+		case strings.HasPrefix(line, "@@ "):
+			var start int
+			var err error
+			if _, minus, err = parseHunk(line, 1, "-"); err != nil {
+				return nil, nil, err
+			}
+			if start, plus, err = parseHunk(line, 2, "+"); err != nil {
+				return nil, nil, err
+			}
+			pure = plus == 0
+			if plus == 0 || after == "" {
 				continue
 			}
-			ls, ok := files[current]
+			ls, ok := files[after]
 			if !ok {
 				ls = LineSet{}
-				files[current] = ls
+				files[after] = ls
 			}
-			ls.Add(start, start+count-1)
+			ls.Add(start, start+plus-1)
 		}
 	}
-	return files, sc.Err()
+	return files, removed, sc.Err()
+}
+
+// matters reports whether a line of code can carry behaviour.
+func matters(line string) bool {
+	line = strings.TrimSpace(line)
+	for _, comment := range []string{"//", "/*", "* ", "*/", "# "} {
+		if strings.HasPrefix(line, comment) {
+			return false
+		}
+	}
+	return strings.IndexFunc(line, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0
 }
 
 // diffPath turns "b/src/a.go", "\"b/odd name.go\"" or "/dev/null" into a
-// repository path, or "" for a deleted file.
-func diffPath(raw string) string {
+// repository path, or "" for a side on which the file does not exist.
+func diffPath(raw, prefix string) string {
 	raw = strings.TrimSpace(raw)
 	if i := strings.IndexByte(raw, '\t'); i >= 0 {
 		raw = raw[:i]
@@ -253,24 +309,24 @@ func diffPath(raw string) string {
 	if raw == "/dev/null" {
 		return ""
 	}
-	return strings.TrimPrefix(raw, "b/")
+	return strings.TrimPrefix(raw, prefix)
 }
 
-// parseHunkNew reads the new-file side of "@@ -a,b +c,d @@".
-func parseHunkNew(header string) (start, count int, err error) {
+// parseHunk reads one side of "@@ -a,b +c,d @@": field 1 with sign "-" for
+// the old file, field 2 with sign "+" for the new one.
+func parseHunk(header string, field int, sign string) (start, count int, err error) {
 	fields := strings.Fields(header)
-	if len(fields) < 3 || !strings.HasPrefix(fields[2], "+") {
+	if len(fields) <= field || !strings.HasPrefix(fields[field], sign) {
 		return 0, 0, fmt.Errorf("malformed hunk header %q", header)
 	}
-	spec := strings.TrimPrefix(fields[2], "+")
+	first, rest, ok := strings.Cut(strings.TrimPrefix(fields[field], sign), ",")
 	count = 1
-	if i := strings.IndexByte(spec, ','); i >= 0 {
-		if count, err = strconv.Atoi(spec[i+1:]); err != nil {
+	if ok {
+		if count, err = strconv.Atoi(rest); err != nil {
 			return 0, 0, fmt.Errorf("malformed hunk header %q: %w", header, err)
 		}
-		spec = spec[:i]
 	}
-	if start, err = strconv.Atoi(spec); err != nil {
+	if start, err = strconv.Atoi(first); err != nil {
 		return 0, 0, fmt.Errorf("malformed hunk header %q: %w", header, err)
 	}
 	return start, count, nil

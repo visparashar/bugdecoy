@@ -154,6 +154,10 @@ When an engine checked some files but not others, its adapter returns the
 mutants it has together with a `Failure` that names the rest in `Files`. The
 headline then says that some files were not checked, and the exit code is 3.
 
+Deleted code, shrunken tests, generated Go files and skipped mutants are not
+failures, but no mutant speaks for them. `internal/loop/warnings.go` puts them
+in `Report.Warnings`, which every output shows. They never change the exit code.
+
 ## Adding a language
 
 1. **Pick the engine.** Prefer a maintained tool with a machine-readable

@@ -1,0 +1,11 @@
+# Mutation check: Nothing to check: the changed lines have no code the engines can mutate, but see the warnings
+
+- **Compared with:** `origin/main` (merge base `0123456789ab`)
+- **Changed:** 2 files, 9 lines
+- **Score on changed lines:** n/a (nothing was tested)
+
+## Warnings
+
+The result above says nothing about these parts of the change.
+
+- Tests got shorter: `a_test.go` (3 lines fewer)
