@@ -67,6 +67,7 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 		args = append(args, Patterns(ModuleName(f), readLines(req.Root, f), changedLines(req, f))...)
 	}
 	res, err := req.Exec.Run(ctx, engine.Command{Dir: req.Root, Name: bin, Args: args}, req.Log)
+	ignoreResults(filepath.Join(req.Root, "mutants"))
 	if err != nil {
 		return nil, err
 	}
@@ -91,6 +92,15 @@ func (e Engine) Run(ctx context.Context, req engine.Request) ([]mutant.Mutant, e
 			Hint: "add the code to source_paths under [tool.mutmut]; to skip a file there on purpose, list it in do_not_mutate"}
 	}
 	return ms, nil
+}
+
+// ignoreResults keeps mutmut's working copy out of git, as mutmut writes it
+// into the project. It matters only for tidiness, so errors are ignored.
+func ignoreResults(dir string) {
+	ignore := filepath.Join(dir, ".gitignore")
+	if exists(dir) && !exists(ignore) {
+		_ = os.WriteFile(ignore, []byte("# mutmut's results are not source.\n*\n"), 0o644)
+	}
 }
 
 // unseen returns the files mutmut never looked at because they are outside
