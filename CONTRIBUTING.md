@@ -79,11 +79,25 @@ mutants and then a passing re-check.
 
 ## Releasing
 
-Maintainers release from the Actions tab: **Release > Run workflow**, type the
-version (for example `v0.1.1`) and run it on `main`. The workflow runs the
-tests, creates the tag, builds the binaries with GoReleaser and moves the
-major tag (`v0`) that the GitHub Action uses. Add the version's notes to
-CHANGELOG.md first.
+Releases happen by themselves. When every CI job has passed on `main`,
+`scripts/next-version.sh` decides whether the commit is a release:
+
+| What was merged | What is released |
+| --- | --- |
+| A new version heading at the top of CHANGELOG.md, such as `## v0.2.0` | That version. Name the first release and every minor or major version this way. |
+| A change to the command line tool or the GitHub Action (`cmd/`, `internal/`, `go.mod`, `action.yml`) | The next patch version. |
+| Only tests, docs, examples, scripts or workflows | Nothing. |
+
+Before the first version heading, nothing is released. The "next-version" job
+in a pull request's CI run says what merging it would release.
+
+The Release workflow then builds the binaries, tries the installer on them,
+pushes the tag, publishes the release and moves the major tag (`v0`) that the
+GitHub Action uses. If it fails, fix the cause or use **Re-run failed jobs**;
+it continues where it stopped.
+
+To release by hand, including pre-releases such as `v0.2.0-rc.1`, use
+**Actions > Release > Run workflow** on `main` and type the version.
 
 ## Reporting problems
 

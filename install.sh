@@ -11,7 +11,7 @@
 set -eu
 
 name=catchcheck
-repo="${CATCHCHECK_REPO:-visparashar/catchcheck}"
+repo="${CATCHCHECK_REPO:-visparashar/$name}"
 version="${CATCHCHECK_VERSION:-latest}"
 
 fail() { echo "install: $*" >&2; exit 1; }

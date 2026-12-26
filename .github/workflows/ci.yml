@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# Runs on main wait for each other, so that releases go out in the order of
+# the commits. A waiting run gives way to a newer one, which includes it.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'ci-main' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -73,3 +79,49 @@ jobs:
         with:
           tool: cargo-mutants
       - run: scripts/demo.sh ${{ matrix.example }}
+
+  # Builds the release archives the way a release does and installs one of
+  # them, so that a broken release is found in the pull request.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+      - run: scripts/check-package.sh
+
+  # Says in the job summary what merging would release, or is releasing.
+  next-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        run: |
+          version="$(scripts/next-version.sh 2> "$RUNNER_TEMP/why")" || { cat "$RUNNER_TEMP/why"; exit 1; }
+          cat "$RUNNER_TEMP/why"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "### On main, this releases ${version:-nothing}"
+            echo
+            cat "$RUNNER_TEMP/why"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: [lint, test, examples, package, next-version]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.next-version.outputs.version != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.next-version.outputs.version }}

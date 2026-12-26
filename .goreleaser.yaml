@@ -1,16 +1,18 @@
 version: 2
 
+# The project's name appears only here; the rest of this file and the release
+# workflow take it from this line. install.sh has its own copy.
 project_name: catchcheck
 
 builds:
-  - main: ./cmd/catchcheck
-    binary: catchcheck
+  - main: "./cmd/{{ .ProjectName }}"
+    binary: "{{ .ProjectName }}"
     env:
       - CGO_ENABLED=0
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X github.com/visparashar/catchcheck/internal/meta.Version={{.Version}}
+      - -s -w -X {{ .ModulePath }}/internal/meta.Version={{ .Version }}
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
 
@@ -24,5 +26,11 @@ archives:
 checksum:
   name_template: checksums.txt
 
+git:
+  # The moving major tag for the GitHub Action is not a version.
+  ignore_tags: ["v[0-9]", "v[0-9][0-9]"]
+
 changelog:
-  use: github
+  use: git
+  filters:
+    exclude: ["^Merge "]
