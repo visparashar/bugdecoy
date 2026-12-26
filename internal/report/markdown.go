@@ -16,6 +16,9 @@ import (
 func Headline(r *mutant.Report) string {
 	text := verdict(r)
 	if r.Summary.Tested() == 0 {
+		if len(r.Warnings) > 0 {
+			text += ", but see the warnings"
+		}
 		return text
 	}
 	if n := r.Summary.Accepted; n > 0 {
@@ -95,6 +98,7 @@ func Markdown(r *mutant.Report) string {
 		}
 	}
 	writeAccepted(&b, r.Accepted())
+	writeWarnings(&b, r)
 	writeEngineProblems(&b, r)
 	return b.String()
 }
@@ -124,6 +128,16 @@ func writeAccepted(b *strings.Builder, ms []mutant.Mutant) {
 	b.WriteString("so they do not count. A person should agree with each reason.\n\n")
 	for _, m := range ms {
 		fmt.Fprintf(b, "- `%s:%d` %s: %s (key `%s`)\n", m.File, m.Line, m.Description, m.Accepted, m.Key)
+	}
+}
+
+func writeWarnings(b *strings.Builder, r *mutant.Report) {
+	if len(r.Warnings) == 0 {
+		return
+	}
+	b.WriteString("\n## Warnings\n\nThe result above says nothing about these parts of the change.\n\n")
+	for _, w := range r.Warnings {
+		fmt.Fprintf(b, "- %s\n", w)
 	}
 }
 
@@ -204,6 +218,7 @@ func VerifyMarkdown(v *mutant.Verification) string {
 		writeList(&b, v.NotChecked)
 	}
 	writeAccepted(&b, v.Accepted)
+	writeWarnings(&b, v.Current)
 	writeEngineProblems(&b, v.Current)
 	return b.String()
 }

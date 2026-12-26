@@ -35,6 +35,11 @@ First version.
   workspace whose root is itself a package, and `-C` pointing at one member.
 - Changes are found whatever `diff.mnemonicPrefix` and `diff.noprefix` are set to
   and whatever the files are called, including names with accents.
+- Warnings for what mutants cannot show: deleted code, tests that got shorter,
+  and mutants an engine skipped.
+- Generated Go files are left out, and named in a warning.
+- mutmut's `mutants/` folder no longer shows up in `git status`.
+- `catchcheck version` is right for builds made with `go install`.
 - Cancelling a run on Linux and macOS stops the processes the engine started.
 - GitHub Action, release configuration and a checksum-verified installer.
 - Release workflow that can be started from the Actions tab, CodeQL scanning,

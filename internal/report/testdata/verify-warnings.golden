@@ -1,0 +1,13 @@
+# Re-check passed: 0 of 0 escaped mutants are now caught
+
+- **Now caught:** 0
+- **Still escaping:** 0
+- **Newly escaping:** 0
+- **No longer present (code changed):** 0
+- **Score on changed lines now:** n/a (nothing was tested)
+
+## Warnings
+
+The result above says nothing about these parts of the change.
+
+- Tests got shorter: `a_test.go` (3 lines fewer)

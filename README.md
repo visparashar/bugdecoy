@@ -169,6 +169,17 @@ Accepted mutants no longer fail `run --fail-on-escaped` or `verify` and are left
 out of the score, but every report still lists them with their reasons. An agent
 may propose a line; review it in the pull request like any other change.
 
+### Warnings
+
+Mutants are made from code that exists, so some changes cannot show up as an
+escaped mutant. `run` and `verify` name them in a warning, without changing the
+exit code:
+
+- production code that was deleted, such as a removed check,
+- test files with fewer lines of code than before,
+- generated Go files, which are left out,
+- mutants on the changed lines that an engine chose to skip.
+
 ### A score you can trust
 
 If an engine cannot run (it is not installed, the tests fail without any
@@ -267,6 +278,10 @@ mutation-tested by it](VALIDATION.md#the-tool-on-itself).
 - An *equivalent mutant* changes the code without changing its behaviour, so
   no test can kill it. Engines avoid most of them; accept the rest
   [with a reason](#mutants-no-test-can-catch).
+- Deleted code and shorter tests only give a [warning](#warnings), based on
+  counting lines. A test weakened without getting shorter gives none.
+- The GitHub Action installs the newest Go and leaves it on the `PATH` for the
+  steps after it, because Gremlins needs a recent release.
 - Windows is untested. Cancelling a run there stops the engine but not the
   processes the engine started.
 

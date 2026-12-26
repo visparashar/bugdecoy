@@ -79,7 +79,7 @@ diff --git "a/odd name.js" "b/odd name.js"
 }
 
 func TestParseUnifiedDiffRejectsMalformedHunk(t *testing.T) {
-	for _, h := range []string{"@@ -1 x @@", "@@ -1 +a,2 @@", "@@ -1 +3,b @@"} {
+	for _, h := range []string{"@@ -1 x @@", "@@ -1 +a,2 @@", "@@ -1 +3,b @@", "@@ -1", "@@ -1 2 @@", "@@ -1,z +2 @@"} {
 		_, err := diffscope.ParseUnifiedDiff(strings.NewReader("+++ b/a.go\n" + h + "\n"))
 		if err == nil {
 			t.Errorf("no error for %q", h)
@@ -337,5 +337,65 @@ func TestParseUnifiedDiffHeaders(t *testing.T) {
 	// A hunk before any file header is ignored, not attributed to a file.
 	if got, _ := diffscope.ParseUnifiedDiff(strings.NewReader("@@ -1 +1 @@\n+x\n")); len(got) != 0 {
 		t.Errorf("orphan hunk produced %v", keys(got))
+	}
+}
+
+func TestComputeCountsWhatWasRemoved(t *testing.T) {
+	root := enginetest.Repo(t, map[string]string{
+		"guard.go":   "package a\n\nfunc A(x int) int {\n\tif x < 0 {\n\t\treturn 0\n\t}\n\treturn x\n}\n",
+		"edit.go":    "package a\n\nvar X = 1\nvar Y = 2\n",
+		"grown.go":   "package a\n\nvar K = 1\nvar L = 1\n",
+		"comment.go": "package a\n\n// B is b.\n/* more */\n\nvar B = 1\n",
+		"dashes.lua": "-- one\n-- two\nx = 1\ny = 2\nz = 3\n",
+		"gone.go":    "package a\n\nvar Z = 1\n",
+	}, map[string]string{
+		"guard.go":   "package a\n\nfunc A(x int) int {\n\treturn x\n}\n",
+		"edit.go":    "package a\n\nvar X = 3\n",
+		"grown.go":   "package a\n\nvar J = 1\nvar J2 = 1\nvar K = 1\n",
+		"comment.go": "package a\n\nvar B = 1\n",
+		"dashes.lua": "x = 1\n++ y\nz = 4\n",
+	})
+	if err := os.Remove(filepath.Join(root, "gone.go")); err != nil {
+		t.Fatal(err)
+	}
+	s, err := diffscope.Compute(context.Background(), diffscope.ExecGit{}, root, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]diffscope.Removal{
+		"guard.go":   {Net: 2, Pure: 2},
+		"edit.go":    {Net: 1},
+		"grown.go":   {Net: -1, Pure: 1},
+		"comment.go": {},
+		"gone.go":    {Net: 2, Pure: 2},
+	} {
+		if got := s.Removed[path]; got != want {
+			t.Errorf("Removed[%s] = %+v, want %+v", path, got, want)
+		}
+	}
+	// "-- one" and "++ y" look like file headers in a diff and are not.
+	if got := lines(s.Files["dashes.lua"]); len(got) != 2 || got[0] != 2 || got[1] != 3 || len(s.Files) != 3 {
+		t.Errorf("dashes.lua lines = %v, files = %v", got, keys(s.Files))
+	}
+}
+
+// Adding a file or a comment removes nothing, and context lines do not make
+// the parser lose its place before the next file.
+func TestComputeReadsContextAndNewFiles(t *testing.T) {
+	diff := "--- a/a.go\n+++ b/a.go\n@@ -1,3 +1,3 @@\n var a\n-var b\n+var c\n var d\n" +
+		"--- a/b.go\n+++ b/b.go\n@@ -4 +3,0 @@\n-var x\n" +
+		"--- /dev/null\n+++ b/new.go\n@@ -0,0 +1 @@\n+var y\n" +
+		"--- a/c.go\n+++ b/c.go\n@@ -1,0 +2 @@\n+// note\n"
+	git := fakeGit{responses: map[string]string{"diff": diff}}
+	s, err := diffscope.Compute(context.Background(), git, t.TempDir(), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]diffscope.Removal{"a.go": {}, "b.go": {Net: 1, Pure: 1}}
+	if !reflect.DeepEqual(s.Removed, want) {
+		t.Errorf("Removed = %+v, want %+v", s.Removed, want)
+	}
+	if got := s.Paths(nil); !reflect.DeepEqual(got, []string{"a.go", "c.go", "new.go"}) {
+		t.Errorf("files = %q", got)
 	}
 }
