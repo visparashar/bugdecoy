@@ -97,6 +97,15 @@ jobs:
         env:
           GORELEASER_CURRENT_TAG: ${{ env.VERSION }}
 
+      # GoReleaser lists the commits, which is right for a patch release. Any
+      # other version has its own text in CHANGELOG.md.
+      - name: Write the release notes
+        if: steps.check.outputs.published != 'true'
+        run: |
+          scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
+          if [[ -s "$RUNNER_TEMP/notes.md" ]]; then cp "$RUNNER_TEMP/notes.md" dist/CHANGELOG.md; fi
+          test -s dist/CHANGELOG.md
+
       - name: Try the installer on them
         if: steps.check.outputs.published != 'true'
         run: scripts/check-package.sh "$VERSION"

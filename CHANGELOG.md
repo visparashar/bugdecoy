@@ -5,12 +5,12 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 A version heading such as `## v0.2.0` releases that version when it reaches
-`main`. Fixes listed under Unreleased go out as patch versions before that; the
-releases page shows the commits in each one.
+`main`, with the text under it as the release notes. Fixes go out as patch
+versions before that; the releases page shows the commits in each one.
 
-## Unreleased
+## v0.1.0
 
-First version.
+The first release.
 
 - `run`, `verify`, `import`, `changed`, `engines` and `mcp` commands.
 - Engines: PIT for Java and Kotlin (Maven and Gradle, no build changes),
