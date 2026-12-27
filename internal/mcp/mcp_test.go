@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/engine/enginetest"
-	"github.com/visparashar/catchcheck/internal/mcp"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engine/enginetest"
+	"github.com/visparashar/bugdecoy/internal/mcp"
 )
 
 type reply struct {

@@ -11,8 +11,8 @@ Each item below is a small, deliberate bug placed in code that this change touch
 
 1. For each item, write or strengthen a test that passes on the current code and would fail with the described change.
 2. Do not change production code to make an item go away, and do not delete, skip or weaken existing tests.
-3. If an item cannot change behaviour at all (an equivalent mutant), leave it. Add a line with its key and the reason to `.catchcheck-accepted`, and tell the user, who has to agree.
-4. Run `catchcheck verify`. It re-runs the same mutations; a test either fails on the mutant or it does not.
+3. If an item cannot change behaviour at all (an equivalent mutant), leave it. Add a line with its key and the reason to `.bugdecoy-accepted`, and tell the user, who has to agree.
+4. Run `bugdecoy verify`. It re-runs the same mutations; a test either fails on the mutant or it does not.
 
 ## Escaped mutants
 
@@ -26,6 +26,6 @@ Each item below is a small, deliberate bug placed in code that this change touch
 
 ## Accepted without a test
 
-The tests miss these too. `.catchcheck-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
+The tests miss these too. `.bugdecoy-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
 
 - `src/main/java/Calc.java:7` changed conditional boundary: q is never 10 here (key `a1`)

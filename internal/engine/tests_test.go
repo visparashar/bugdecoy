@@ -3,7 +3,7 @@ package engine_test
 import (
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engine"
 )
 
 func TestIsTest(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 // hints say what kind of test would catch each family of mutation.

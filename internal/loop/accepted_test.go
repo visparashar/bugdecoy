@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/engine/enginetest"
-	"github.com/visparashar/catchcheck/internal/loop"
-	"github.com/visparashar/catchcheck/internal/meta"
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engine/enginetest"
+	"github.com/visparashar/bugdecoy/internal/loop"
+	"github.com/visparashar/bugdecoy/internal/meta"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 func accept(t *testing.T, root, content string) {

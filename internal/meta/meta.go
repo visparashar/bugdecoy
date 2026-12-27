@@ -6,7 +6,7 @@ package meta
 import "runtime/debug"
 
 // Name is the command name shown to users and used for the state directory.
-const Name = "catchcheck"
+const Name = "bugdecoy"
 
 // StateDir is the directory, relative to the project root, where reports and
 // the baseline for the re-check loop are written.

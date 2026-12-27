@@ -9,12 +9,12 @@
 
 ## No longer present
 
-The code these mutants were in has changed, so nothing shows that the tests would catch them. If the code was meant to change, run `catchcheck run` again to check the new code. If not, restore it and add the tests.
+The code these mutants were in has changed, so nothing shows that the tests would catch them. If the code was meant to change, run `bugdecoy run` again to check the new code. If not, restore it and add the tests.
 
 - `src/main/java/Calc.java:8` Replaced double multiplication with division
 
 ## Accepted without a test
 
-The tests miss these too. `.catchcheck-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
+The tests miss these too. `.bugdecoy-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
 
 - `src/main/java/Calc.java:7` changed conditional boundary: q is never 10 here (key `a1`)

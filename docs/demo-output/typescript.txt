@@ -10,14 +10,14 @@ Score on changed lines: 12% (1 of 8 detected)
   src/pricing.ts:9  BlockStatement: removed `{ amount = amount * 0.9; }`
   src/pricing.ts:10  ArithmeticOperator: `*` became `/` in `amount * 0.9`
 
-Agent-ready report: .catchcheck/report.md
-After adding tests, run: catchcheck verify
+Agent-ready report: .bugdecoy/report.md
+After adding tests, run: bugdecoy verify
 
 ### 2. The agent adds a real test, then re-checks
 
 Re-check passed: 7 of 7 escaped mutants are now caught
 Now caught: 7, still escaping: 0, newly escaping: 0, no longer present: 0
 
-Details: .catchcheck/verify.md
+Details: .bugdecoy/verify.md
 
 verify exit code: 0

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/engine/enginetest"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/engine/enginetest"
 )
 
 const javaSource = `package a;

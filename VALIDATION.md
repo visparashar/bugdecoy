@@ -1,9 +1,9 @@
 # Validation on real projects
 
-This file records what happened when `catchcheck` was run on real commits of
+This file records what happened when `bugdecoy` was run on real commits of
 well-known open-source projects, one or more per language. Everything here
 was run, not estimated. Where something failed, the failure is written down
-with its cause, and fixes made to `catchcheck` because of it are listed.
+with its cause, and fixes made to `bugdecoy` because of it are listed.
 
 The projects were cloned into a scratch directory and only read; nothing was
 changed or pushed in them. The two "closing the loop" runs below added a
@@ -13,9 +13,9 @@ test in a separate copy, to show `verify` on real code.
 
 - Linux, 4 CPUs, 15 GB RAM, December 2026.
 - Engines: PIT 1.31.1 (Maven plugin, pitest-junit5-plugin 1.2.3 added by
-  `catchcheck`), Gremlins (built from source with `go install`), mutmut 3.10.0, StrykerJS 9.6.1 with the Vitest
+  `bugdecoy`), Gremlins (built from source with `go install`), mutmut 3.10.0, StrykerJS 9.6.1 with the Vitest
   runner, cargo-mutants 27.1.0.
-- Each run is `catchcheck run --base <parent of the change>` from the project
+- Each run is `bugdecoy run --base <parent of the change>` from the project
   root with the change checked out. "Time" is wall-clock time for the whole
   command, including the engine's own build and baseline test run.
 - "Score" is the share of mutants on the changed lines that the tests
@@ -61,9 +61,9 @@ def test_repeat_leaves_window(self):
     self.assertEqual(actual, [0, 1, 2, 0])
 ```
 
-`catchcheck verify` then reported "Re-check passed: 1 of 1 escaped mutants are
+`bugdecoy verify` then reported "Re-check passed: 1 of 1 escaped mutants are
 now caught" (exit 0, 65 s). The function has 18 mutants on the changed lines;
-the module has 3,386. Because `catchcheck` now selects mutmut's mutants by
+the module has 3,386. Because `bugdecoy` now selects mutmut's mutants by
 function (see the fixes below), only the 35 mutants of `unique_in_window` ran.
 
 ### commons-lang: a boundary in the new code
@@ -100,13 +100,13 @@ Object.getPrototypeOf(prototype) !== null
 
 | Where | What happened | Cause | Done |
 | --- | --- | --- | --- |
-| commons-lang | First run: "No result: PIT found no test framework support". | Like most real Maven projects, commons-lang uses JUnit 5 but does not configure `pitest-junit5-plugin`, so PIT ran no tests. | **Fixed.** For Maven, `catchcheck` now detects JUnit 5 and adds the plugin on the command line (`-DadditionalClasspathElements`), downloading it with Maven itself. For Gradle it sets `junit5PluginVersion` in its init script. No build file is edited. |
+| commons-lang | First run: "No result: PIT found no test framework support". | Like most real Maven projects, commons-lang uses JUnit 5 but does not configure `pitest-junit5-plugin`, so PIT ran no tests. | **Fixed.** For Maven, `bugdecoy` now detects JUnit 5 and adds the plugin on the command line (`-DadditionalClasspathElements`), downloading it with Maven itself. For Gradle it sets `junit5PluginVersion` in its init script. No build file is edited. |
 | commons-lang | Second run: "No result: the tests fail without any mutation". | `SystemPropertiesTest.testGetJavaAwtHeadless` passes under Maven but fails inside PIT, which starts its test JVM with `java.awt.headless=true`. | **Fixed.** The report now names the failing test classes and gives the exact flag to leave them out, and the new `--engine-arg` option passes it to PIT: `--engine-arg pit=-DexcludedTestClasses=org.apache.commons.lang3.SystemPropertiesTest`. |
 | commons-text | First run: "No result: some tests fail when PIT runs them: `UrlStringLookupTest`", with the exact `--engine-arg` to leave it out. | That test fetches a page from the internet, which this machine's network does not allow. | Environment only. The suggested flag was used as printed and the second run completed (93 s). |
-| commons-lang | Third and fourth runs did not finish; they were stopped after 45 and 35 minutes. | PIT cannot scope below a class, so a 15-line change mutated all of `ToStringStyle` and its nested style classes (3,400 lines). Dozens of those mutants cause unbounded recursion and crash PIT's test JVM (27 and 21 crashes in the two runs), and each crash costs one to two minutes. Faster settings (`-Dthreads=3`, a smaller heap, `-DfullMutationMatrix=false`) did not change the picture much. | **Fixed.** `catchcheck` now reads the changed Java files, finds the methods that hold no changed line and passes them to PIT's `excludedMethods`, with the lambdas inside them. Constructors and static initialisers are always kept, and when a file cannot be understood nothing is skipped. The same change then finished in 199 s with 70 mutants instead of hundreds, and commons-text went from 93 s to 73 s with the same result. |
-| click | "No result: mutmut exited with code 1". | mutmut runs the tests inside its own process, and mutmut is itself built on Click. Click's test `test_global_context_object` then sees mutmut's own Click context. | Cannot be fixed in `catchcheck`. Recorded under Limitations in the README. |
-| humanize | "No result: mutmut exited with code 1". | Running `mutmut run` directly gives the same result: mutmut's clean run fails `test_naturalsize` (`'-300 Bytes' == '300 Bytes'`), which passes under plain `pytest`. | Not caused by `catchcheck`; the report shows mutmut's own error, so the cause is visible. |
-| more-itertools | Mutating the whole 5,700-line `more.py` for a 7-line change would mean 3,386 mutants. | mutmut selects mutants by name, and `catchcheck` asked for the whole module. | **Fixed.** `catchcheck` now finds the function or method around each changed line and selects only its mutants (`module.x_f__mutmut_*`, `module.xǁClassǁf__mutmut_*`), falling back to the whole module when a change is outside any function. |
+| commons-lang | Third and fourth runs did not finish; they were stopped after 45 and 35 minutes. | PIT cannot scope below a class, so a 15-line change mutated all of `ToStringStyle` and its nested style classes (3,400 lines). Dozens of those mutants cause unbounded recursion and crash PIT's test JVM (27 and 21 crashes in the two runs), and each crash costs one to two minutes. Faster settings (`-Dthreads=3`, a smaller heap, `-DfullMutationMatrix=false`) did not change the picture much. | **Fixed.** `bugdecoy` now reads the changed Java files, finds the methods that hold no changed line and passes them to PIT's `excludedMethods`, with the lambdas inside them. Constructors and static initialisers are always kept, and when a file cannot be understood nothing is skipped. The same change then finished in 199 s with 70 mutants instead of hundreds, and commons-text went from 93 s to 73 s with the same result. |
+| click | "No result: mutmut exited with code 1". | mutmut runs the tests inside its own process, and mutmut is itself built on Click. Click's test `test_global_context_object` then sees mutmut's own Click context. | Cannot be fixed in `bugdecoy`. Recorded under Limitations in the README. |
+| humanize | "No result: mutmut exited with code 1". | Running `mutmut run` directly gives the same result: mutmut's clean run fails `test_naturalsize` (`'-300 Bytes' == '300 Bytes'`), which passes under plain `pytest`. | Not caused by `bugdecoy`; the report shows mutmut's own error, so the cause is visible. |
+| more-itertools | Mutating the whole 5,700-line `more.py` for a 7-line change would mean 3,386 mutants. | mutmut selects mutants by name, and `bugdecoy` asked for the whole module. | **Fixed.** `bugdecoy` now finds the function or method around each changed line and selects only its mutants (`module.x_f__mutmut_*`, `module.xǁClassǁf__mutmut_*`), falling back to the whole module when a change is outside any function. |
 | semver | First attempt: "Nothing to check". | The base given (`6f4069d`) was a later commit than the change, so the merge base was the change itself. | Correct behaviour; rerun with the right base. |
 | defu | `npm install` refused the project's own dependency tree. | defu uses pnpm; npm's stricter peer-dependency check rejects its `typescript` version. | Environment only: `npm install --legacy-peer-deps`. |
 | cobra | One of cobra's own tests fails when run as root. | `TestFailGenFishCompletionFile` expects a permission error that root does not get. | Environment only: run as an ordinary user. |
@@ -138,7 +138,7 @@ Statement coverage of the unit tests is 96.2%.
 git clone https://github.com/more-itertools/more-itertools && cd more-itertools
 git checkout c4ce05e
 python -m venv .venv && . .venv/bin/activate && pip install -e . pytest mutmut==3.10.0
-catchcheck run --base c4ce05e~1
+bugdecoy run --base c4ce05e~1
 ```
 
 The other rows work the same way with the commit and base shown.

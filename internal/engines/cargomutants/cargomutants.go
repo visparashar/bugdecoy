@@ -13,9 +13,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 // Engine drives cargo-mutants.

@@ -40,7 +40,7 @@ jobs:
           tool: cargo-mutants
 
       - id: mutation
-        uses: visparashar/catchcheck@v0
+        uses: visparashar/bugdecoy@v0
         with:
           fail-on-escaped: "true"
 

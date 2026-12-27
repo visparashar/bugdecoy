@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/cli"
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/engine/enginetest"
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/cli"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engine/enginetest"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 const pricing = `package pricing
@@ -78,7 +78,7 @@ func TestUsageVersionAndUnknownCommand(t *testing.T) {
 	if code := h.bare("help"); code != cli.ExitOK || !strings.Contains(h.stdout.String(), "Exit codes") {
 		t.Errorf("help: %d", code)
 	}
-	if code := h.bare("version"); code != cli.ExitOK || !strings.HasPrefix(h.stdout.String(), "catchcheck ") {
+	if code := h.bare("version"); code != cli.ExitOK || !strings.HasPrefix(h.stdout.String(), "bugdecoy ") {
 		t.Errorf("version: %d %q", code, h.stdout.String())
 	}
 	if code := h.bare("frobnicate"); code != cli.ExitError || !strings.Contains(h.stderr.String(), "unknown command") {
@@ -100,7 +100,7 @@ func TestRunReportsEscapedMutants(t *testing.T) {
 	}
 	out := h.stdout.String()
 	for _, want := range []string{"4 of 4 mutants on the changed lines escaped the tests", "Score on changed lines: 0% (0 of 4 detected)",
-		"pricing.go:6  conditionals boundary: `>=` became `>`", "report.md", "catchcheck verify"} {
+		"pricing.go:6  conditionals boundary: `>=` became `>`", "report.md", "bugdecoy verify"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -273,7 +273,7 @@ func TestMCPCommand(t *testing.T) {
 
 func TestMainUsesRealDependencies(t *testing.T) {
 	var out bytes.Buffer
-	if code := cli.Main(context.Background(), []string{"version"}, nil, &out, &out); code != cli.ExitOK || !strings.Contains(out.String(), "catchcheck") {
+	if code := cli.Main(context.Background(), []string{"version"}, nil, &out, &out); code != cli.ExitOK || !strings.Contains(out.String(), "bugdecoy") {
 		t.Errorf("Main version: %d %q", code, out.String())
 	}
 }
@@ -326,7 +326,7 @@ func TestVerifyDoesNotPassWithoutProof(t *testing.T) {
 	if code := h.run("verify", "--quiet"); code != cli.ExitEscaped {
 		t.Errorf("verify after deleting the code: exit %d\n%s", code, h.stdout.String())
 	}
-	for _, want := range []string{"4 mutants disappeared without being caught", "no longer present: 4\n", "(no longer present)", "check the new code with: catchcheck run"} {
+	for _, want := range []string{"4 mutants disappeared without being caught", "no longer present: 4\n", "(no longer present)", "check the new code with: bugdecoy run"} {
 		if !strings.Contains(h.stdout.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, h.stdout.String())
 		}
@@ -341,7 +341,7 @@ func TestAcceptedMutants(t *testing.T) {
 	if err := json.Unmarshal(h.stdout.Bytes(), &r); err != nil {
 		t.Fatal(err)
 	}
-	accepted := filepath.Join(h.root, ".catchcheck-accepted")
+	accepted := filepath.Join(h.root, ".bugdecoy-accepted")
 	var lines strings.Builder
 	for _, m := range r.Mutants {
 		lines.WriteString(m.Key + "  never happens\n")
@@ -362,7 +362,7 @@ func TestAcceptedMutants(t *testing.T) {
 	for _, args := range [][]string{
 		{"run", "--base", "main", "--quiet"}, {"verify", "--quiet"}, {"import", "--engines", "go", "--report", report, "--base", "main"},
 	} {
-		if code := h.run(args...); code != cli.ExitError || !strings.Contains(h.stderr.String(), ".catchcheck-accepted:1:") {
+		if code := h.run(args...); code != cli.ExitError || !strings.Contains(h.stderr.String(), ".bugdecoy-accepted:1:") {
 			t.Errorf("%s with a malformed file: exit %d %q", args[0], code, h.stderr.String())
 		}
 	}

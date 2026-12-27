@@ -1,18 +1,18 @@
 #!/bin/sh
-# Installs the latest catchcheck release binary.
+# Installs the latest bugdecoy release binary.
 #
-#   curl -fsSL https://raw.githubusercontent.com/visparashar/catchcheck/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/visparashar/bugdecoy/main/install.sh | sh
 #
 # Environment:
-#   CATCHCHECK_VERSION   a tag such as v0.1.0 (default: latest)
-#   CATCHCHECK_INSTALL   target directory (default: /usr/local/bin if writable, else ~/.local/bin)
-#   CATCHCHECK_REPO      GitHub repository (default: visparashar/catchcheck)
-#   CATCHCHECK_BASE_URL  download base URL, overriding the GitHub release URL
+#   BUGDECOY_VERSION   a tag such as v0.1.0 (default: latest)
+#   BUGDECOY_INSTALL   target directory (default: /usr/local/bin if writable, else ~/.local/bin)
+#   BUGDECOY_REPO      GitHub repository (default: visparashar/bugdecoy)
+#   BUGDECOY_BASE_URL  download base URL, overriding the GitHub release URL
 set -eu
 
-name=catchcheck
-repo="${CATCHCHECK_REPO:-visparashar/$name}"
-version="${CATCHCHECK_VERSION:-latest}"
+name=bugdecoy
+repo="${BUGDECOY_REPO:-visparashar/$name}"
+version="${BUGDECOY_VERSION:-latest}"
 
 fail() { echo "install: $*" >&2; exit 1; }
 
@@ -27,16 +27,16 @@ case "$(uname -m)" in
   *) fail "unsupported architecture $(uname -m)" ;;
 esac
 
-if [ -n "${CATCHCHECK_BASE_URL:-}" ]; then
-  base="$CATCHCHECK_BASE_URL"
+if [ -n "${BUGDECOY_BASE_URL:-}" ]; then
+  base="$BUGDECOY_BASE_URL"
 elif [ "$version" = latest ]; then
   base="https://github.com/$repo/releases/latest/download"
 else
   base="https://github.com/$repo/releases/download/$version"
 fi
 
-if [ -n "${CATCHCHECK_INSTALL:-}" ]; then
-  dest="$CATCHCHECK_INSTALL"
+if [ -n "${BUGDECOY_INSTALL:-}" ]; then
+  dest="$BUGDECOY_INSTALL"
 elif [ -w /usr/local/bin ]; then
   dest=/usr/local/bin
 else

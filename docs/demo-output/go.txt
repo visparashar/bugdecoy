@@ -7,14 +7,14 @@ Score on changed lines: 0% (0 of 4 detected)
   pricing.go:15  conditionals negation: `>=` became `<`
   pricing.go:16  arithmetic base: `*` became `/`
 
-Agent-ready report: .catchcheck/report.md
-After adding tests, run: catchcheck verify
+Agent-ready report: .bugdecoy/report.md
+After adding tests, run: bugdecoy verify
 
 ### 2. The agent adds a real test, then re-checks
 
 Re-check passed: 4 of 4 escaped mutants are now caught
 Now caught: 4, still escaping: 0, newly escaping: 0, no longer present: 0
 
-Details: .catchcheck/verify.md
+Details: .bugdecoy/verify.md
 
 verify exit code: 0

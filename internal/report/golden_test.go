@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/mutant"
-	"github.com/visparashar/catchcheck/internal/report"
+	"github.com/visparashar/bugdecoy/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/report"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files in testdata")

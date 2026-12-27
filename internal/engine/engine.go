@@ -14,8 +14,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 // Engine is implemented by each language adapter.

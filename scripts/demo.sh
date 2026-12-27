@@ -5,7 +5,7 @@
 #   scripts/demo.sh go|rust|python|typescript|java-maven|java-gradle
 #
 # The example is copied to a temporary git repository; nothing in this
-# repository is modified. Set CATCHCHECK to use an existing binary.
+# repository is modified. Set BUGDECOY to use an existing binary.
 set -euo pipefail
 
 example="${1:?usage: scripts/demo.sh <example>}"
@@ -13,10 +13,10 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 src="$repo_root/examples/$example"
 [[ -d "$src/base" ]] || { echo "no such example: $example" >&2; exit 1; }
 
-bin="${CATCHCHECK:-}"
+bin="${BUGDECOY:-}"
 if [[ -z "$bin" ]]; then
-  bin="$(mktemp -d)/catchcheck"
-  (cd "$repo_root" && go build -o "$bin" ./cmd/catchcheck)
+  bin="$(mktemp -d)/bugdecoy"
+  (cd "$repo_root" && go build -o "$bin" ./cmd/bugdecoy)
 fi
 
 work="$(mktemp -d)"

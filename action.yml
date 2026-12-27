@@ -42,7 +42,7 @@ runs:
     - name: Build the checker
       shell: bash
       working-directory: ${{ github.action_path }}
-      run: go build -trimpath -o "$RUNNER_TEMP/catchcheck" ./cmd/catchcheck
+      run: go build -trimpath -o "$RUNNER_TEMP/bugdecoy" ./cmd/bugdecoy
 
     - name: Run mutation testing on the changed lines
       id: check
@@ -59,7 +59,7 @@ runs:
         if [[ "$FAIL_ON_ESCAPED" == "true" ]]; then args+=(--fail-on-escaped); fi
         report="$RUNNER_TEMP/mutation-report.md"
         set +e
-        "$RUNNER_TEMP/catchcheck" "${args[@]}" > "$report"
+        "$RUNNER_TEMP/bugdecoy" "${args[@]}" > "$report"
         code=$?
         set -e
         cat "$report" >> "$GITHUB_STEP_SUMMARY"

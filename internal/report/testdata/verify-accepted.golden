@@ -13,6 +13,6 @@
 
 ## Accepted without a test
 
-The tests miss these too. `.catchcheck-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
+The tests miss these too. `.bugdecoy-accepted` says no test can catch them, so they do not count. A person should agree with each reason.
 
 - `src/main/java/Calc.java:7` changed conditional boundary: q is never 10 here (key `a1`)

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engine"
 )
 
 // Exec is a fake engine.Executor. Handler decides what each command does;

@@ -1,4 +1,4 @@
-// Command catchcheck runs mutation testing on the lines a change touched and
+// Command bugdecoy runs mutation testing on the lines a change touched and
 // reports the mutants that escaped the tests in a form a coding agent can act on.
 package main
 
@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/visparashar/catchcheck/internal/cli"
+	"github.com/visparashar/bugdecoy/internal/cli"
 )
 
 func main() {

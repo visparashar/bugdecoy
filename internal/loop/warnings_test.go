@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/engine/enginetest"
-	"github.com/visparashar/catchcheck/internal/loop"
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engine/enginetest"
+	"github.com/visparashar/bugdecoy/internal/loop"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 // sources is like fakeEngine but, as real adapters do, does not own tests.

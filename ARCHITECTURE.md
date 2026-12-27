@@ -53,7 +53,7 @@ mature, trusted engine; the tool drives that engine and normalises its output.
 
 | Package | Responsibility | Depends on |
 | --- | --- | --- |
-| `cmd/catchcheck` | `main`: signal handling, calls `cli.Main` | cli |
+| `cmd/bugdecoy` | `main`: signal handling, calls `cli.Main` | cli |
 | `internal/meta` | The tool's name and version. The only place the name lives in Go code. | – |
 | `internal/mutant` | The language-neutral schema: `Mutant`, `Status`, `Kind`, `Report`, `Verification`, `Compare`, and the classification of mutations into kinds | – |
 | `internal/diffscope` | Turns `git diff` (committed, staged, unstaged and untracked) into changed lines per file; builds patches for engines that read one | – |
@@ -88,7 +88,7 @@ orchestration.
    and attaches the hint for that kind. It then gives each mutant a stable
    `Key` and computes the `Summary`.
 6. **Output.** `report.json`, `report.md` and `baseline.json` go into
-   `.catchcheck/`, which contains a `.gitignore` of `*` so the reports never show
+   `.bugdecoy/`, which contains a `.gitignore` of `*` so the reports never show
    up in the next diff or in a commit.
 
 `verify` repeats steps 2 to 5 with the baseline's merge base and then calls
@@ -103,12 +103,12 @@ escaping mutants, to be empty:
 | Group | Meaning |
 | --- | --- |
 | `NowKilled` | a test catches it now |
-| `Accepted` | listed in `.catchcheck-accepted` with a reason |
+| `Accepted` | listed in `.bugdecoy-accepted` with a reason |
 | `StillEscaped` | it still escapes, or the engine could not judge it |
 | `Gone` | it no longer exists, which is what reverting or hiding the code looks like too |
 | `NotChecked` | its engine failed or was left out with `--engines` |
 
-`.catchcheck-accepted` is read by `loop.Accept` and lives outside the state
+`.bugdecoy-accepted` is read by `loop.Accept` and lives outside the state
 directory because it is meant to be committed and reviewed. It refers to
 mutants by `Key`, so an entry stops applying when the code it was about changes.
 

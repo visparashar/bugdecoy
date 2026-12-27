@@ -8,14 +8,14 @@ Score on changed lines: 29% (2 of 7 detected)
   src/pricing/core.py:12  `*` became `/`
   src/pricing/core.py:12  `0.9` became `1.9`
 
-Agent-ready report: .catchcheck/report.md
-After adding tests, run: catchcheck verify
+Agent-ready report: .bugdecoy/report.md
+After adding tests, run: bugdecoy verify
 
 ### 2. The agent adds a real test, then re-checks
 
 Re-check passed: 5 of 5 escaped mutants are now caught
 Now caught: 5, still escaping: 0, newly escaping: 0, no longer present: 0
 
-Details: .catchcheck/verify.md
+Details: .bugdecoy/verify.md
 
 verify exit code: 0

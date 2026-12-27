@@ -11,17 +11,17 @@ from html import escape
 
 # (text, style, pause before the line in seconds)
 SESSION = [
-    ("$ catchcheck run", "cmd", 0.6),
+    ("$ bugdecoy run", "cmd", 0.6),
     ("4 of 5 mutants on the changed lines escaped the tests", "bad", 1.6),
     ("Score on changed lines: 20% (1 of 5 detected)", "bad", 0.3),
     ("  PriceCalculator.java:16  Replaced double multiplication with division", "dim", 0.3),
     ("  PriceCalculator.java:17  changed conditional boundary", "dim", 0.2),
     ("  PriceCalculator.java:17  negated conditional", "dim", 0.2),
     ("  PriceCalculator.java:18  Replaced double multiplication with division", "dim", 0.2),
-    ("Agent-ready report: .catchcheck/report.md", "out", 0.4),
+    ("Agent-ready report: .bugdecoy/report.md", "out", 0.4),
     ("", "out", 0.2),
     ("# the coding agent reads the report and adds a real test", "note", 1.2),
-    ("$ catchcheck verify", "cmd", 1.2),
+    ("$ bugdecoy verify", "cmd", 1.2),
     ("Re-check passed: 4 of 4 escaped mutants are now caught", "good", 1.6),
     ("Now caught: 4, still escaping: 0, newly escaping: 0", "out", 0.3),
 ]
@@ -42,7 +42,7 @@ def main() -> None:
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" '
         f'viewBox="0 0 {WIDTH} {height}" role="img" '
-        'aria-label="catchcheck run finds 4 escaped mutants; after the agent adds a test, verify passes">',
+        'aria-label="bugdecoy run finds 4 escaped mutants; after the agent adds a test, verify passes">',
         "<style>",
         "text{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;opacity:0}",
     ]

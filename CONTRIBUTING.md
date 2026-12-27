@@ -10,7 +10,7 @@ fits together, read [ARCHITECTURE.md](ARCHITECTURE.md) first.
 You need Go 1.24 or newer. Nothing else is needed for the unit tests.
 
 ```sh
-make build       # ./catchcheck
+make build       # ./bugdecoy
 make test        # unit and integration tests, with the race detector
 make lint        # golangci-lint v2 with the repository's .golangci.yml
 make fmt         # gofmt -s
@@ -101,8 +101,8 @@ To release by hand, including pre-releases such as `v0.2.0-rc.1`, use
 
 ## Reporting problems
 
-Please include the command, the tool's version (`catchcheck version`), the
-engine's version, and `.catchcheck/report.md` or the "Engine problems" part of
+Please include the command, the tool's version (`bugdecoy version`), the
+engine's version, and `.bugdecoy/report.md` or the "Engine problems" part of
 it. If the problem is on a public repository, the commit and base you ran on
 help most.
 

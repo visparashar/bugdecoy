@@ -12,14 +12,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/engines"
-	"github.com/visparashar/catchcheck/internal/loop"
-	"github.com/visparashar/catchcheck/internal/mcp"
-	"github.com/visparashar/catchcheck/internal/meta"
-	"github.com/visparashar/catchcheck/internal/mutant"
-	"github.com/visparashar/catchcheck/internal/report"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engines"
+	"github.com/visparashar/bugdecoy/internal/loop"
+	"github.com/visparashar/bugdecoy/internal/mcp"
+	"github.com/visparashar/bugdecoy/internal/meta"
+	"github.com/visparashar/bugdecoy/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/report"
 )
 
 // Exit codes. They are part of the public interface: CI gates rely on them.

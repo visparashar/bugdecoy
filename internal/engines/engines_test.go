@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/engines"
+	"github.com/visparashar/bugdecoy/internal/engines"
 )
 
 func TestSelect(t *testing.T) {

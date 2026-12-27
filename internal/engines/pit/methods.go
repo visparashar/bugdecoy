@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
 )
 
 // ExcludedMethods returns the names of the methods in the changed Java files

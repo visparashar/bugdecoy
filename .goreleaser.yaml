@@ -2,7 +2,7 @@ version: 2
 
 # The project's name appears only here; the rest of this file and the release
 # workflow take it from this line. install.sh has its own copy.
-project_name: catchcheck
+project_name: bugdecoy
 
 builds:
   - main: "./cmd/{{ .ProjectName }}"

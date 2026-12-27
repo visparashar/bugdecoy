@@ -7,12 +7,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/engines/cargomutants"
-	"github.com/visparashar/catchcheck/internal/engines/gremlins"
-	"github.com/visparashar/catchcheck/internal/engines/mutmut"
-	"github.com/visparashar/catchcheck/internal/engines/pit"
-	"github.com/visparashar/catchcheck/internal/engines/stryker"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engines/cargomutants"
+	"github.com/visparashar/bugdecoy/internal/engines/gremlins"
+	"github.com/visparashar/bugdecoy/internal/engines/mutmut"
+	"github.com/visparashar/bugdecoy/internal/engines/pit"
+	"github.com/visparashar/bugdecoy/internal/engines/stryker"
 )
 
 // All returns every adapter, in the order they run.

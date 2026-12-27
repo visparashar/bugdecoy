@@ -8,8 +8,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/meta"
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/meta"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 var acceptedLine = regexp.MustCompile(`^([0-9a-f]{12})\s+(\S.*)$`)

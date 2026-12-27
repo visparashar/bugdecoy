@@ -9,14 +9,14 @@ Score on changed lines: 25% (2 of 8 detected)
   src/lib.rs:14  replace *= with += in total
   src/lib.rs:14  replace *= with /= in total
 
-Agent-ready report: .catchcheck/report.md
-After adding tests, run: catchcheck verify
+Agent-ready report: .bugdecoy/report.md
+After adding tests, run: bugdecoy verify
 
 ### 2. The agent adds a real test, then re-checks
 
 Re-check passed: 6 of 6 escaped mutants are now caught
 Now caught: 6, still escaping: 0, newly escaping: 0, no longer present: 0
 
-Details: .catchcheck/verify.md
+Details: .bugdecoy/verify.md
 
 verify exit code: 0

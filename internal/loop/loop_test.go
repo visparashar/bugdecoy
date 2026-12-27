@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/engine/enginetest"
-	"github.com/visparashar/catchcheck/internal/loop"
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engine/enginetest"
+	"github.com/visparashar/bugdecoy/internal/loop"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 // fakeEngine owns .go files and reports whatever its results function says.
@@ -86,7 +86,7 @@ func TestRunScopesAndWritesReports(t *testing.T) {
 	if len(r.Engines) != 1 || r.Engines[0].Status != mutant.EngineOK || r.Engines[0].Mutants != 2 {
 		t.Errorf("engines = %+v", r.Engines)
 	}
-	state := filepath.Join(root, ".catchcheck")
+	state := filepath.Join(root, ".bugdecoy")
 	for _, f := range []string{loop.ReportJSON, loop.ReportMD, loop.BaselineJSON, ".gitignore"} {
 		if _, err := os.Stat(filepath.Join(state, f)); err != nil {
 			t.Errorf("%s not written: %v", f, err)
@@ -201,7 +201,7 @@ func TestVerifyClosesTheLoop(t *testing.T) {
 		t.Fatalf("verify did not match the moved mutant: %+v", v)
 	}
 	for _, f := range []string{loop.VerifyJSON, loop.VerifyMD} {
-		if _, err := os.Stat(filepath.Join(root, ".catchcheck", f)); err != nil {
+		if _, err := os.Stat(filepath.Join(root, ".bugdecoy", f)); err != nil {
 			t.Errorf("%s not written", f)
 		}
 	}
@@ -221,7 +221,7 @@ func TestLoadReportErrors(t *testing.T) {
 		t.Error("no error for invalid JSON")
 	}
 	opts := options(repo(t), &fakeEngine{})
-	enginetest.WriteFile(t, filepath.Join(opts.Root, ".catchcheck", loop.BaselineJSON), []byte("{"))
+	enginetest.WriteFile(t, filepath.Join(opts.Root, ".bugdecoy", loop.BaselineJSON), []byte("{"))
 	if _, err := loop.Verify(context.Background(), opts); err == nil || errors.Is(err, loop.ErrNoBaseline) {
 		t.Errorf("corrupt baseline: %v", err)
 	}
@@ -364,7 +364,7 @@ func TestEngineNotesReachTheReportAndTheUser(t *testing.T) {
 	if notes.String() != "Note (fake): deleted the build output\n" {
 		t.Errorf("notes written: %q", notes.String())
 	}
-	md := string(enginetest.ReadFile(t, filepath.Join(root, ".catchcheck", loop.ReportMD)))
+	md := string(enginetest.ReadFile(t, filepath.Join(root, ".bugdecoy", loop.ReportMD)))
 	if !strings.Contains(md, "- **Note (fake):** deleted the build output") {
 		t.Errorf("report lacks the note:\n%s", md)
 	}

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/visparashar/catchcheck/internal/mutant"
-	"github.com/visparashar/catchcheck/internal/report"
+	"github.com/visparashar/bugdecoy/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/report"
 )
 
 func reportWith(engines []mutant.EngineRun, ms ...mutant.Mutant) *mutant.Report {
@@ -128,7 +128,7 @@ func TestVerifyMarkdown(t *testing.T) {
 	for _, want := range []string{
 		"# Re-check failed: 1 mutant still escapes; 1 new mutant escapes; 1 mutant disappeared without being caught\n",
 		"- **Now caught:** 1", "- **Still escaping:** 1", "- **Newly escaping:** 1", "- **No longer present (code changed):** 1",
-		"## Still escaping", "## Newly escaping", "- `x.go:1` d1 by `TestA`", "## No longer present", "- `x.go:3` d3", "run `catchcheck run` again",
+		"## Still escaping", "## Newly escaping", "- `x.go:1` d1 by `TestA`", "## No longer present", "- `x.go:3` d3", "run `bugdecoy run` again",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("verify report lacks %q\n%s", want, md)

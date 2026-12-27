@@ -1,18 +1,18 @@
-# catchcheck
+# bugdecoy
 
-[![CI](https://github.com/visparashar/catchcheck/actions/workflows/ci.yml/badge.svg)](https://github.com/visparashar/catchcheck/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/visparashar/catchcheck)](https://github.com/visparashar/catchcheck/releases)
-[![Go Reference](https://pkg.go.dev/badge/github.com/visparashar/catchcheck.svg)](https://pkg.go.dev/github.com/visparashar/catchcheck)
+[![CI](https://github.com/visparashar/bugdecoy/actions/workflows/ci.yml/badge.svg)](https://github.com/visparashar/bugdecoy/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/visparashar/bugdecoy)](https://github.com/visparashar/bugdecoy/releases)
+[![Go Reference](https://pkg.go.dev/badge/github.com/visparashar/bugdecoy.svg)](https://pkg.go.dev/github.com/visparashar/bugdecoy)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 **Coverage tells you your code ran. This tells you your tests would catch a bug.**
 
-`catchcheck` runs mutation testing on only the lines a change touched, hands the
+`bugdecoy` runs mutation testing on only the lines a change touched, hands the
 mutants your tests missed back to your coding agent as concrete tasks, and
 re-checks after the agent adds tests. Java, Kotlin, Go, Python, JavaScript,
 TypeScript and Rust, through each language's established mutation engine.
 
-![catchcheck finds four mutants the tests missed; after the coding agent adds a real test, verify passes](docs/demo.svg)
+![bugdecoy finds four mutants the tests missed; after the coding agent adds a real test, verify passes](docs/demo.svg)
 
 ## Why
 
@@ -32,7 +32,7 @@ makes exactly those small changes and runs your tests against each one. A
 change the tests do not notice is a bug they would not notice either.
 
 Mutation testing tools have existed for years, but run on a whole project
-they take hours and produce reports written for people. `catchcheck` closes the
+they take hours and produce reports written for people. `bugdecoy` closes the
 loop for the way code is written now:
 
 1. **Only the change.** It mutates the lines your branch changed (committed or
@@ -40,13 +40,13 @@ loop for the way code is written now:
 2. **A task list, not a dashboard.** Each escaped mutant becomes a short item:
    the line, the change, why the tests missed it, and the kind of test that
    would catch it.
-3. **Proof, not opinion.** `catchcheck verify` re-runs the same mutants after the
+3. **Proof, not opinion.** `bugdecoy verify` re-runs the same mutants after the
    agent adds tests. A test either fails on a mutant or it does not.
 
 ## What it looks like
 
 ```console
-$ catchcheck run
+$ bugdecoy run
 4 of 5 mutants on the changed lines escaped the tests
 Score on changed lines: 20% (1 of 5 detected)
   src/main/java/com/example/pricing/PriceCalculator.java:16  Replaced double multiplication with division
@@ -54,11 +54,11 @@ Score on changed lines: 20% (1 of 5 detected)
   src/main/java/com/example/pricing/PriceCalculator.java:17  negated conditional
   src/main/java/com/example/pricing/PriceCalculator.java:18  Replaced double multiplication with division
 
-Agent-ready report: .catchcheck/report.md
-After adding tests, run: catchcheck verify
+Agent-ready report: .bugdecoy/report.md
+After adding tests, run: bugdecoy verify
 ```
 
-Each item in `.catchcheck/report.md` reads like this:
+Each item in `.bugdecoy/report.md` reads like this:
 
 ```markdown
 ### 2. `src/main/java/com/example/pricing/PriceCalculator.java:17` (survived)
@@ -73,7 +73,7 @@ Each item in `.catchcheck/report.md` reads like this:
 After the agent writes a real test:
 
 ```console
-$ catchcheck verify
+$ bugdecoy verify
 Re-check passed: 4 of 4 escaped mutants are now caught
 Now caught: 4, still escaping: 0, newly escaping: 0, no longer present: 0
 ```
@@ -92,7 +92,7 @@ The full output for every language is in [docs/demo-output](docs/demo-output).
 | Rust | [cargo-mutants](https://mutants.rs) | changed lines (native `--in-diff`) | `cargo install cargo-mutants` |
 
 Your build files are never edited. For Java, if PIT stops because classes
-compiled on another branch are still in the build output, catchcheck runs
+compiled on another branch are still in the build output, bugdecoy runs
 the build once more from clean, which deletes `target/` (Maven) or `build/`
 (Gradle) as `mvn clean` or `gradle clean` would, and says so in its output
 and the report. Several languages in one repository work:
@@ -104,25 +104,25 @@ Any of these:
 
 ```sh
 # Go toolchain
-go install github.com/visparashar/catchcheck/cmd/catchcheck@latest
+go install github.com/visparashar/bugdecoy/cmd/bugdecoy@latest
 
 # Prebuilt binary (Linux, macOS), checksum-verified
-curl -fsSL https://raw.githubusercontent.com/visparashar/catchcheck/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/visparashar/bugdecoy/main/install.sh | sh
 ```
 
 Windows binaries are published on the releases page. The binary has no
 runtime dependencies; each language needs its own engine, as listed above.
-`catchcheck engines` shows which engines it can find.
+`bugdecoy engines` shows which engines it can find.
 
 ## Use
 
 ```sh
-catchcheck run                  # compare with origin/main (or --base <ref>) and save a baseline
-catchcheck verify               # re-run the same mutants and compare with the baseline
-catchcheck changed              # show the changed lines and which engine owns each file
-catchcheck run --format json    # machine-readable output; markdown prints the agent report
-catchcheck run --engines java   # limit to some engines (java, go, python, js, rust)
-catchcheck run --engine-arg pit=-Dthreads=4   # pass an option to one engine's tool
+bugdecoy run                  # compare with origin/main (or --base <ref>) and save a baseline
+bugdecoy verify               # re-run the same mutants and compare with the baseline
+bugdecoy changed              # show the changed lines and which engine owns each file
+bugdecoy run --format json    # machine-readable output; markdown prints the agent report
+bugdecoy run --engines java   # limit to some engines (java, go, python, js, rust)
+bugdecoy run --engine-arg pit=-Dthreads=4   # pass an option to one engine's tool
 ```
 
 `run` defaults to comparing with `$GITHUB_BASE_REF` in GitHub Actions, then
@@ -149,14 +149,14 @@ compares with.
 Every mutant that escaped must now be caught by a test, and no new one may
 escape. A mutant that has merely disappeared, because its code was edited,
 reverted or deleted, fails the re-check: nothing shows that a test would have
-caught it. If the code was meant to change, `catchcheck run` checks the new
+caught it. If the code was meant to change, `bugdecoy run` checks the new
 code and starts from there. Mutants of an engine left out with `--engines`
 count as not re-checked.
 
 ### Mutants no test can catch
 
 Some mutants do not change what the code does, so no test can catch them
-(*equivalent mutants*). List them in `.catchcheck-accepted` at the project
+(*equivalent mutants*). List them in `.bugdecoy-accepted` at the project
 root and commit it. Each line is the mutant's key from the report and the
 reason:
 
@@ -194,11 +194,11 @@ letting it pass for clean.
 Add this to your `CLAUDE.md`, `AGENTS.md` or equivalent:
 
 ```markdown
-After changing code and its tests, run `catchcheck run`. For every item in
-`.catchcheck/report.md`, add or strengthen a test that fails on the described
+After changing code and its tests, run `bugdecoy run`. For every item in
+`.bugdecoy/report.md`, add or strengthen a test that fails on the described
 change. Do not change production code to make an item disappear and do not
 weaken existing tests. If no test can catch a change, add its key and the
-reason to `.catchcheck-accepted` and tell me. Then run `catchcheck verify` and
+reason to `.bugdecoy-accepted` and tell me. Then run `bugdecoy verify` and
 repeat until it passes.
 ```
 
@@ -206,10 +206,10 @@ Or give the agent the tools directly over the Model Context Protocol. For
 Claude Code:
 
 ```sh
-claude mcp add catchcheck -- catchcheck mcp
+claude mcp add bugdecoy -- bugdecoy mcp
 ```
 
-Any MCP client can run `catchcheck mcp` as a stdio server. It offers two tools:
+Any MCP client can run `bugdecoy mcp` as a stdio server. It offers two tools:
 `mutation_check` (with optional `base` and `engines`) and `mutation_verify`.
 
 ## In CI
@@ -226,7 +226,7 @@ jobs:
           fetch-depth: 0          # the base branch must be available
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
-      - uses: visparashar/catchcheck@v0
+      - uses: visparashar/bugdecoy@v0
         with:
           fail-on-escaped: "true"
 ```
@@ -244,15 +244,15 @@ that also posts it as a pull request comment and sets up each language.
 | [MutantGate](https://github.com/luckystore1/mutantgate) | changed lines | Stryker | yes (MCP; fix prompts in a paid tier) | rescan | JS, TS |
 | [Chaos-MCP](https://github.com/AraneaDev/Chaos-MCP) | changed lines | Stryker, cosmic-ray, cargo-mutants, Infection | yes (MCP) | yes | JS, TS, Python, Rust, PHP |
 | [brakecheck](https://github.com/btsouth/brakecheck) | changed lines | its own Tree-sitter mutator | MCP, Claude Code hook | implied | JS, TS, Python, Go, Rust |
-| **catchcheck** | changed lines | real engine per language | Markdown report, JSON, MCP | `verify`, matched by stable keys | Java, Kotlin, Go, Python, JS, TS, Rust |
+| **bugdecoy** | changed lines | real engine per language | Markdown report, JSON, MCP | `verify`, matched by stable keys | Java, Kotlin, Go, Python, JS, TS, Rust |
 
-What `catchcheck` adds over those: Java and Kotlin with Maven and Gradle and no
+What `bugdecoy` adds over those: Java and Kotlin with Maven and Gradle and no
 build changes, Go through Gremlins, one static binary, and a re-check that
 recognises the same mutant after lines move.
 
 Mutahunter takes a different approach: an LLM writes the mutants. That can
 produce more realistic bugs, but the mutants vary between runs and each run
-costs API calls. `catchcheck` uses deterministic engines, so the same code gives
+costs API calls. `bugdecoy` uses deterministic engines, so the same code gives
 the same mutants, and `verify` can prove that a specific mutant is now killed.
 
 ## Does it work on real projects?
@@ -265,7 +265,7 @@ mutation-tested by it](VALIDATION.md#the-tool-on-itself).
 ## Limitations
 
 - Mutation testing needs a green test suite. If tests fail without any
-  mutation, the engine reports that and `catchcheck` shows it as a failed engine.
+  mutation, the engine reports that and `bugdecoy` shows it as a failed engine.
 - Java is scoped by method and Python by function before the line filter,
   falling back to the whole class or module when a file cannot be
   understood. Kotlin is scoped by class, so a one-line change in a large

@@ -30,7 +30,7 @@ First version.
 - `verify` passes only on proof: mutants that disappeared because the code was
   edited or removed, and mutants of an engine left out with `--engines`, fail
   the re-check.
-- `.catchcheck-accepted` lists mutants no test can catch, each with a reason, for
+- `.bugdecoy-accepted` lists mutants no test can catch, each with a reason, for
   review in the pull request.
 - Changed files an engine skipped are reported as not checked, with exit code
   3: files outside mutmut's `source_paths`, and files outside any Go module, npm
@@ -43,7 +43,7 @@ First version.
   and mutants an engine skipped.
 - Generated Go files are left out, and named in a warning.
 - mutmut's `mutants/` folder no longer shows up in `git status`.
-- `catchcheck version` is right for builds made with `go install`.
+- `bugdecoy version` is right for builds made with `go install`.
 - Cancelling a run on Linux and macOS stops the processes the engine started.
 - GitHub Action, release configuration and a checksum-verified installer.
 - Releases that start by themselves when the checks pass on `main`, or by hand

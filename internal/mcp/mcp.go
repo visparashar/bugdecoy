@@ -15,12 +15,12 @@ import (
 	"io"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/engines"
-	"github.com/visparashar/catchcheck/internal/loop"
-	"github.com/visparashar/catchcheck/internal/meta"
-	"github.com/visparashar/catchcheck/internal/report"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engines"
+	"github.com/visparashar/bugdecoy/internal/loop"
+	"github.com/visparashar/bugdecoy/internal/meta"
+	"github.com/visparashar/bugdecoy/internal/report"
 )
 
 // ProtocolVersion is the MCP revision this server speaks.

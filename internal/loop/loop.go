@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/visparashar/catchcheck/internal/diffscope"
-	"github.com/visparashar/catchcheck/internal/engine"
-	"github.com/visparashar/catchcheck/internal/meta"
-	"github.com/visparashar/catchcheck/internal/mutant"
-	"github.com/visparashar/catchcheck/internal/report"
+	"github.com/visparashar/bugdecoy/internal/diffscope"
+	"github.com/visparashar/bugdecoy/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/meta"
+	"github.com/visparashar/bugdecoy/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/report"
 )
 
 // File names inside the state directory.
@@ -35,7 +35,7 @@ type Options struct {
 	Root     string          // project root
 	Base     string          // git ref to compare with
 	Engines  []engine.Engine // adapters to consider
-	StateDir string          // where reports go; default Root/.catchcheck
+	StateDir string          // where reports go; default Root/.bugdecoy
 	Exec     engine.Executor
 	Git      diffscope.Git
 	Log      io.Writer // engine output; nil to discard

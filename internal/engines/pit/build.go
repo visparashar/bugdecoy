@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/engine"
+	"github.com/visparashar/bugdecoy/internal/engine"
 )
 
 // build is the build tool that runs PIT: Maven or Gradle.

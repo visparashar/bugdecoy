@@ -1,10 +1,10 @@
 # Build output
-/catchcheck
+/bugdecoy
 /dist/
 /coverage.out
 
 # The tool's own state when it is run on this repository
-.catchcheck/
+.bugdecoy/
 
 # Example runs
 examples/**/node_modules/

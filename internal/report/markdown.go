@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/visparashar/catchcheck/internal/meta"
-	"github.com/visparashar/catchcheck/internal/mutant"
+	"github.com/visparashar/bugdecoy/internal/meta"
+	"github.com/visparashar/bugdecoy/internal/mutant"
 )
 
 // Headline is a one-line verdict for a run. It never shows a score when

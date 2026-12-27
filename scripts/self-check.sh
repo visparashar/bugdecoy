@@ -7,10 +7,10 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-bin="${CATCHCHECK:-}"
+bin="${BUGDECOY:-}"
 if [[ -z "$bin" ]]; then
-  bin="$(mktemp -d)/catchcheck"
-  (cd "$repo_root" && go build -o "$bin" ./cmd/catchcheck)
+  bin="$(mktemp -d)/bugdecoy"
+  (cd "$repo_root" && go build -o "$bin" ./cmd/bugdecoy)
 fi
 
 work="$(mktemp -d)"
@@ -27,5 +27,5 @@ git_demo commit -q --allow-empty -m "empty base"
 git_demo add -A
 git_demo commit -q -m "the code base"
 "$bin" run --base main~1 --engines go --quiet
-cp .catchcheck/report.md "$repo_root/self-check-report.md"
+cp .bugdecoy/report.md "$repo_root/self-check-report.md"
 echo "Full report: self-check-report.md"
