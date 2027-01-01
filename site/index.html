@@ -190,25 +190,25 @@ assertEquals(49.5, calc.total(11, 5.0));</code></pre>
 <div class="features">
 <article>
 <h3>Agent Guard</h3>
-<p>Start with <code>bugdecoy run --guard</code> before handing off to an agent. Verification flags changes to production code, existing test lines and accepted exceptions, plus common skip and mock patterns.</p>
+<p>Start with <code>bugdecoy run --guard</code> before handing off to an agent. Verification flags changes to production code, existing nonblank test lines and <code>.bugdecoy-accepted</code>, plus new skip, focus and mock patterns.</p>
 <pre><code><b>bugdecoy verify --guard</b>Agent Guard flagged changes
 - Protected file changed: pricing.go</code></pre>
 </article>
 <article>
 <h3>Test Gap Explainer</h3>
 <p>See why a bug escaped and what to test next. If the discount starts at 10 items, changing <code>&gt;=</code> to <code>&gt;</code> only changes the result at exactly 10.</p>
-<pre><code><b>bugdecoy explain</b>Try quantity at 9, 10 and 11.
-At equality the original comparison is true.</code></pre>
+<pre><code><b>bugdecoy explain</b>- **Why the tests missed it:** 1 test ran this line and still passed with the change in place: `example.com/pricing.TestTotal`.
+- **Test to add:** Try quantity at 9, 10 and 11. At equality the original comparison is true. Assert the observable result for each input.</code></pre>
 </article>
 <article>
 <h3>Mutation Blind Spots</h3>
 <p>Even a perfect score can leave gaps. Find changed lines where the engine reported no mutants. The count includes comments and blank lines in scope.</p>
-<pre><code><b>bugdecoy blindspots</b>Reported mutants on 3/10 changed lines in engine scope (30.0%).
+<pre><code><b>bugdecoy blindspots</b>Reported mutants on 3/10 changed lines in engine scope (30.0%). 7 without mutants. Includes non-executable lines.
 - pricing.go:1-4
 - pricing.go:8-10</code></pre>
 </article>
 </div>
-<aside>These examples show excerpts. <code>explain</code> and <code>blindspots</code> read the last run without rerunning tests. <a href="https://github.com/visparashar/bugdecoy/blob/main/docs/usage.md#agent-guard">See how Agent Guard works and what it can miss</a>.</aside>
+<aside>These examples show excerpts. <code>explain</code> and <code>blindspots</code> read the saved run report without rerunning tests. <a href="https://github.com/visparashar/bugdecoy/blob/main/docs/usage.md#agent-guard">See how Agent Guard works and what it can miss</a>.</aside>
 </div></section>
 <section class="band" id="how"><div class="in">
 <h2>Run it, hand over the list, check again</h2>
@@ -234,14 +234,16 @@ BUILD SUCCESS
 <b>$ bugdecoy run --base main~1 --fail-on-escaped</b>
 4 of 5 mutants on the changed lines escaped the tests
 Score on changed lines: 20% (1 of 5 detected)
+…
 
-Agent-ready report: .bugdecoy/report.md</code></pre>
+Agent-ready report: .bugdecoy/report.md
+After adding tests, run: bugdecoy verify</code></pre>
 </div>
 </details>
 <details name="agent-demo">
 <summary><span>Add assertions at the boundary</span><span>Test-only change</span></summary>
 <div class="demo-stage">
-<div><p>Karigo replaces the positive-total check with exact totals around the discount boundary. At ten items priced at $7.50, the total must be $67.50. The boundary mutant would charge $75. The pricing code stays as it was.</p></div>
+<div><p>Karigo replaces the positive-total check with exact totals around the discount boundary. At ten items priced at $7.50, the total must be $67.50. The boundary mutant would charge $75.</p><p>To use this test in the sample, add <code>import static org.junit.jupiter.api.Assertions.assertEquals;</code> to <code>PriceCalculatorTest.java</code> and replace <code>totalIsPositive</code> with the method shown.</p></div>
 <pre><code>@Test
 void totalUsesExactMultiplicationAndDiscountBoundary() {
     PriceCalculator calculator = new PriceCalculator();
@@ -276,12 +278,12 @@ Details: .bugdecoy/verify.md</code></pre>
 <p>Prebuilt binaries and the GitHub Action start with release v0.1.0. The installer checks each download against the release's checksums. Windows binaries are on the <a href="https://github.com/visparashar/bugdecoy/releases">releases page</a>, but Windows is untested.</p>
 <h3>npm and npx</h3>
 <p>With Node.js and npm, try <a href="https://www.npmjs.com/package/bugdecoy">bugdecoy</a> without installing it globally.</p>
-<pre><code>npx bugdecoy run          <i># try it once</i>
-npm install -D bugdecoy   <i># add to a project</i>
-npm install -g bugdecoy   <i># install globally</i></code></pre>
+<pre><code>npx bugdecoy run                               <i># try it once</i>
+npm install --save-dev --save-exact bugdecoy   <i># pin in a project</i>
+npm install -g bugdecoy                        <i># install globally</i></code></pre>
 <p>For a project install, use <code>npx bugdecoy verify</code> after improving your tests. Every install needs your language’s mutation engine. Run <code>bugdecoy engines</code> to check.</p></div>
 <div><h2>Use</h2>
-<pre><code><b>bugdecoy run</b>              <i># compare with origin/main</i>
+<pre><code><b>bugdecoy run</b>              <i># compare with the detected base branch</i>
 <b>bugdecoy explain</b>          <i># suggested test cases</i>
 <b>bugdecoy blindspots</b>       <i># lines without mutants</i>
 <b>bugdecoy verify</b>           <i># same mutants, new tests</i>
@@ -312,7 +314,7 @@ bugdecoy run --format json</code></pre>
 
 <section class="band" id="karigo"><div class="in two">
 <div><h2>Try the loop in Karigo</h2>
-<p>Open the <a href="https://open-vsx.org/extension/karigo/karigo">Karigo extension</a> in VS Code and connect a model. With bugdecoy, a JDK and Maven installed, run these commands from a local clone of bugdecoy to open a disposable pricing project.</p>
+<p>Open the <a href="https://open-vsx.org/extension/karigo/karigo">Karigo extension</a> in VS Code and connect a model. With bugdecoy, Maven and JDK 17 or newer installed, run these commands from a local clone of bugdecoy to open a disposable pricing project.</p>
 <pre class="cmd"><code>demo=$(mktemp -d)
 scripts/sample.sh java-maven "$demo"
 code "$demo"</code></pre>
@@ -381,7 +383,7 @@ code "$demo"</code></pre>
 <div><h2>What it can't do</h2>
 <ul class="plain">
 <li>It needs tests that pass. If they fail before any bug is planted, there is nothing to measure.</li>
-<li>Deleted code and weaker tests can't show up as escaped mutants. bugdecoy warns when code was removed or a test file got shorter, but a test that got weaker at the same length gives no warning.</li>
+<li>Deleted code and weaker tests can't show up as escaped mutants. A standard run warns when code was removed or a test file got shorter. Use Agent Guard to also check for edits to existing test lines, including edits that leave the file length unchanged.</li>
 <li>Gremlins knows only a few kinds of change, so some Go changes produce no mutants. The report says when that happens.</li>
 <li>A small change in a large Kotlin class still pays for the whole class.</li>
 </ul></div>
